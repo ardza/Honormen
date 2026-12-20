@@ -34,6 +34,8 @@ func _ready() -> void:
 	Events.start_match_requested.connect(_start_match)
 	Events.quit_to_menu_requested.connect(_show_menu)
 	var args := OS.get_cmdline_user_args()
+	if args.has("--safe-gfx"):
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	var cfg := Game.default_config()
 	var autostart := false
 	for a in args:

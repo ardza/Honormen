@@ -266,6 +266,15 @@ func _build_lighting() -> void:
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = 1.1
 	environment.adjustment_contrast = 1.05
+	if OS.get_cmdline_user_args().has("--safe-gfx"):
+		# Troubleshooting mode for misbehaving GPU drivers: no post-processing, no shadows.
+		environment.glow_enabled = false
+		environment.ssao_enabled = false
+		environment.fog_enabled = false
+		environment.adjustment_enabled = false
+		environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		environment.tonemap_white = 1.0
+		sun.shadow_enabled = false
 	var we := WorldEnvironment.new()
 	we.name = "Environment"
 	we.environment = environment

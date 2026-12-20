@@ -18,6 +18,9 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --fixed-fps 30 --resolution 1280x7
 Screenshot/debug flags (after `--`): `--warp` (fast-forward: draw nothing until the last 10
 frames; pair with `--resolution 320x180` and `--shot-size=1600x900`), `--focus=battle|home|enemy|army`,
 `--zoom=N`, `--pad` (DualSense glyphs), `--nofog`, `--report=N` (state summary every N frames).
+`--safe-gfx` turns off post-processing, shadows and MSAA (driver troubleshooting).
+The default renderer is Compatibility (OpenGL): Forward+ on Vulkan rendered garbage on a real
+Windows GPU. Forward+ still works via `--rendering-method forward_plus --rendering-driver vulkan`.
 Software rendering runs the full scene at ~1 fps, so always use `--warp` for mid-match shots.
 Tests that need a quiet world use `start_sandbox()` (no bases, no AI) from `tests/test_case.gd`.
 

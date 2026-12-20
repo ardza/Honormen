@@ -6,7 +6,7 @@ const Api := preload("res://tests/test_units_api.gd")
 
 func arena(offset: Vector3 = Vector3.ZERO) -> Vector3:
 	var w = Game.world
-	return w.find_nearest_walkable(Vector3(w.map_size.x * 0.5, 0, w.map_size.y * 0.5) + offset, 20.0)
+	return find_open_ground(36.0, offset)
 
 
 func hdist(a: Vector3, b: Vector3) -> float:
@@ -30,7 +30,7 @@ func fight(a, b, limit: float) -> void:
 
 
 func test_melee_stronger_squad_wins() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var hits := [0]
 	Events.melee_hit.connect(func(_pos, _w, _blocked): hits[0] += 1)
@@ -53,7 +53,7 @@ func test_melee_stronger_squad_wins() -> void:
 
 
 func test_braced_spears_beat_cavalry() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var charges := [0]
 	Events.charge_impact.connect(func(_pos, _s): charges[0] += 1)
@@ -69,7 +69,7 @@ func test_braced_spears_beat_cavalry() -> void:
 
 
 func test_cavalry_charge_hurts_unbraced_archers() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var archers = Game.units.spawn_squad(&"archers", 0, p + Vector3(-14, 0, 0), {facing = Vector3(1, 0, 0)})
 	archers.ammo = 0
@@ -82,7 +82,7 @@ func test_cavalry_charge_hurts_unbraced_archers() -> void:
 
 
 func test_flank_and_rear_bonus() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	# victim faces +X; attackers stand in front (east) and behind (west)
 	var victim = Game.units.spawn_squad(&"levy_spearmen", 1, p, {facing = Vector3(1, 0, 0)})
@@ -112,7 +112,7 @@ func test_flank_and_rear_bonus() -> void:
 
 
 func test_ranged_consumes_ammo_and_kills() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var fired := [0]
 	Events.projectile_fired.connect(func(_pos, _kind, _team): fired[0] += 1)
@@ -138,7 +138,7 @@ func test_ranged_consumes_ammo_and_kills() -> void:
 
 
 func test_loose_and_shield_wall_reduce_arrow_hits() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var res := {}
 	var i := 0
@@ -163,7 +163,7 @@ func test_loose_and_shield_wall_reduce_arrow_hits() -> void:
 
 
 func test_morale_rout_and_rally() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var routed := []
 	var rallied := []
@@ -201,7 +201,7 @@ func test_morale_rout_and_rally() -> void:
 
 
 func test_lord_rally_and_inspire() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var lord = Game.units.spawn_squad(&"lord", 0, p)
 	var s = Game.units.spawn_squad(&"levy_spearmen", 0, p + Vector3(10, 0, 0))
@@ -228,7 +228,7 @@ func test_lord_rally_and_inspire() -> void:
 
 
 func test_ability_cooldowns_and_tech_gating() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var sp = Game.units.spawn_squad(&"levy_spearmen", 0, p)
 	var ar = Game.units.spawn_squad(&"archers", 0, p + Vector3(0, 0, 12), {facing = Vector3(1, 0, 0)})
@@ -274,7 +274,7 @@ func test_ability_cooldowns_and_tech_gating() -> void:
 
 
 func test_veterancy_gain() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var promoted := []
 	Events.squad_promoted.connect(func(s, v): promoted.append([s, v]))
@@ -303,7 +303,7 @@ func test_veterancy_gain() -> void:
 
 
 func test_attack_building_calls_take_damage() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var b := Api.FakeBuilding.new()
 	Game.economy.add_child(b)
@@ -344,7 +344,7 @@ func test_attack_building_calls_take_damage() -> void:
 
 
 func test_supply_effects() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var s = Game.units.spawn_squad(&"men_at_arms", 0, p)
 	s.set_stance(&"hold")
@@ -361,7 +361,7 @@ func test_supply_effects() -> void:
 
 
 func test_performance_40_squads() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var ids := [&"levy_spearmen", &"men_at_arms", &"archers", &"crossbowmen", &"knights"]
 	for i in 20:

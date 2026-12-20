@@ -2,6 +2,9 @@ extends Node3D
 ## One running match. Instantiates every subsystem in dependency order and
 ## publishes them on the Game autoload. Subsystems are script-only nodes that
 ## build their own children in code.
+##
+## Config flag `sandbox = true` (tests, debug scenes) gives a real world with
+## every subsystem present but no starting bases and no AI commanders.
 
 const PATHS := {
 	world = "res://src/world/world.gd",
@@ -27,7 +30,7 @@ func start(cfg: Dictionary) -> void:
 	Game.rules = _spawn("rules", "Rules")
 	Game.rules.setup(cfg)                  # starting bases, victory conditions
 	for t in Game.teams:
-		if t.is_ai:
+		if t.is_ai and not cfg.get("sandbox", false):
 			var ai = _spawn("ai", "AI_%d" % t.id)
 			ai.setup(t.id, cfg.get("difficulty", &"normal"))
 			Game.ais.append(ai)

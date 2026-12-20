@@ -151,12 +151,28 @@ func test_fire_caps() -> void:
 func test_ping_and_rings() -> void:
 	await start_match()
 	var vfx = Game.vfx
+	Game.world.update_fog_now()          # the keep's sight, without waiting for the first fog tick
+	check(Game.world.is_visible_to(Game.player_team, _pos()), "home is in sight")
 	vfx.ping(_pos())
 	vfx.ping(_pos() + Vector3(4, 0, 0), Color.RED, 3.0)
 	vfx.ring(_pos(), Color.GOLD, 20.0, 1.0)
 	check_eq(vfx.get_stats().rings, 3, "three rings live")
 	await simulate(1.5)
 	check_eq(vfx.get_stats().rings, 0, "rings expire")
+	# Under the fog: world effects are hidden, the player's own order pings are not.
+	var dark: Vector3 = _pos() + Vector3(26, 0, 26)
+	for off in [Vector3(26, 0, 26), Vector3(-26, 0, 26), Vector3(26, 0, -26), Vector3(-26, 0, -26)]:
+		var q: Vector3 = Game.world.clamp_to_map(_pos() + off * 1.6, 2.0)
+		if not Game.world.is_visible_to(Game.player_team, q):
+			dark = q
+			break
+	check(not Game.world.is_visible_to(Game.player_team, dark), "found fogged ground near home")
+	vfx.ring(dark, Color.GOLD, 5.0, 0.5)
+	check_eq(vfx.get_stats().rings, 0, "rings stay hidden in the fog")
+	vfx.ping(dark, Color.GREEN, 2.0)
+	check_eq(vfx.get_stats().rings, 1, "order pings show in the fog")
+	await simulate(1.0)
+	check_eq(vfx.get_stats().rings, 0, "ping expires")
 	vfx.add_decal(&"scorch", _pos(), 2.0, 1.0)
 	vfx.add_decal(&"crater", _pos(), 2.0, 1.0)
 	vfx.add_decal(&"trample", _pos(), 2.0, 1.0)

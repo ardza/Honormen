@@ -49,11 +49,11 @@ class FakeBuilding extends Node3D:
 ## An open spot far from both keeps.
 func arena(offset: Vector3 = Vector3.ZERO) -> Vector3:
 	var w = Game.world
-	return w.find_nearest_walkable(Vector3(w.map_size.x * 0.5, 0, w.map_size.y * 0.5) + offset, 20.0)
+	return find_open_ground(36.0, offset)
 
 
 func test_spawn_contract_every_unit() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var spawned := []
 	Events.squad_spawned.connect(func(s): spawned.append(s))
 	var i := 0
@@ -97,7 +97,7 @@ func test_spawn_contract_every_unit() -> void:
 
 
 func test_spawn_options() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var s = Game.units.spawn_squad(&"levy_spearmen", 0, p, {count = 5, veterancy = 2, facing = Vector3(1, 0, 0)})
 	check_eq(s.get_soldier_count(), 5, "count override")
@@ -113,7 +113,7 @@ func test_spawn_options() -> void:
 
 
 func test_destroy_signal_and_queries() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var a = Game.units.spawn_squad(&"men_at_arms", 0, p)
 	var b = Game.units.spawn_squad(&"levy_spearmen", 1, p + Vector3(30, 0, 0))
@@ -139,7 +139,7 @@ func test_destroy_signal_and_queries() -> void:
 
 
 func test_take_damage_heal_and_losses() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var s = Game.units.spawn_squad(&"levy_spearmen", 0, p)
 	await simulate(0.2)
@@ -171,7 +171,7 @@ func test_take_damage_heal_and_losses() -> void:
 
 
 func test_area_damage_and_filter() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var a = Game.units.spawn_squad(&"levy_spearmen", 0, p)
 	var b = Game.units.spawn_squad(&"levy_spearmen", 1, p + Vector3(0, 0, 14))
@@ -188,7 +188,7 @@ func test_area_damage_and_filter() -> void:
 
 
 func test_projectiles_hit_and_emit() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var victim = Game.units.spawn_squad(&"levy_spearmen", 1, p)
 	victim.set_stance(&"hold")
@@ -218,22 +218,40 @@ func test_projectiles_hit_and_emit() -> void:
 
 
 func test_projectile_damages_building() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
-	var b := FakeBuilding.new()
-	Game.economy.add_child(b)
-	b.global_position = p
-	b.add_to_group("buildings")
-	var spec := {damage = 100.0, type = &"siege", projectile = &"boulder", accuracy = 1.0, splash = 3.0, siege_mult = 1.0,
-		fire = true}
-	Game.units.fire_projectile(p + Vector3(-30, 3, 0), b, spec, 0, null)
+	# A real building: splash and stray missiles find buildings through Economy.query_buildings.
+	var b = Game.economy.place_building(&"barracks", 1, p, 0, true)
+	check(Game.is_valid_entity(b), "barracks placed")
+	var attacked := []
+	Events.entity_attacked.connect(func(v, _a): attacked.append(v))
+	var c: Vector3 = b.get_center()
+	var boulder := {damage = 100.0, type = &"siege", projectile = &"boulder", accuracy = 1.0, splash = 3.0, siege_mult = 1.0}
+	Game.units.fire_projectile(c + Vector3(-30, 3, 0), b, boulder, 0, null)
 	await simulate(4.0)
-	check(b.damage_taken > 0.0, "projectile damages the building")
-	b.queue_free()
+	var after_boulder: float = b.get_health_fraction()
+	check(after_boulder < 1.0, "projectile damages the building")
+	check(b in attacked, "entity_attacked for the building")
+	# single-target missiles aimed at the building land on it too
+	var bolt := {damage = 60.0, type = &"siege", projectile = &"bolt", accuracy = 1.0, siege_mult = 1.0}
+	for i in 5:
+		Game.units.fire_projectile(c + Vector3(-30, 3, 0), b, bolt, 0, null)
+	await simulate(3.0)
+	check(b.get_health_fraction() < after_boulder, "aimed missiles damage the building")
+	# the owner's own stray arrows do not
+	var hp: float = b.hp
+	Game.units.fire_projectile(c + Vector3(-30, 3, 0), c, bolt, 1, null)
+	await simulate(3.0)
+	check_near(b.hp, hp, 0.01, "no friendly fire from single missiles")
+	# fire missiles set flammable buildings alight
+	var pot := {damage = 20.0, type = &"fire", projectile = &"fire_pot", accuracy = 1.0, splash = 3.0, siege_mult = 1.0, fire = true}
+	Game.units.fire_projectile(c + Vector3(-30, 3, 0), b, pot, 0, null)
+	await simulate(4.0)
+	check(not Game.is_valid_entity(b) or b.is_burning(), "fire missiles ignite the building")
 
 
 func test_garrison_and_resupply() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var b := FakeBuilding.new()
 	b.team = 0

@@ -210,3 +210,14 @@ func test_scores() -> void:
 	check(int(scores[1].economy) > int(scores[0].economy), "gathering raises the economy score")
 	check_eq(int(scores[1].technology), 100, "technology score")
 	check(int(scores[2].total) > 0, "living assets count")
+
+
+func test_sandbox_spawns_nothing() -> void:
+	await start_sandbox()
+	check(Game.rules != null and Game.world != null and Game.economy != null and Game.units != null, "subsystems present")
+	check(Game.ais.is_empty(), "no AI commanders")
+	check(Game.economy.get_buildings().is_empty(), "no starting bases")
+	check(Game.units.get_squads(0).is_empty() and Game.units.get_squads(1).is_empty(), "no starting squads")
+	await simulate(3.0)
+	check_eq(Game.winner, -1, "nobody is defeated on an empty field")
+	check(not Game.team(0).defeated and not Game.team(1).defeated, "teams stay in play")

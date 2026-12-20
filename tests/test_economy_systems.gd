@@ -34,6 +34,15 @@ func test_gather_dropoff_loop() -> void:
 	check(not is_instance_valid(node) or not node.is_alive(), "node dead")
 	check(w.is_idle(), "worker idle with nothing left to mine")
 	check(w in eco.get_idle_workers(0), "listed as idle")
+	# the map has gold of its own: with a source auto_gather succeeds, without one it fails
+	check(eco.find_resource_node(&"gold", w.get_center()) != null, "the map has gold")
+	check(eco.auto_gather(w, &"gold"), "auto_gather finds the nearest source")
+	check_eq(w.get_order().get("type"), &"gather", "auto_gather -> gather")
+	w.order(&"stop", {})
+	for n in eco.get_resource_nodes().duplicate():
+		if n.resource == &"gold" and n.is_alive():
+			n.harvest(n.amount)
+	check(eco.find_resource_node(&"gold", w.get_center()) == null, "gold exhausted")
 	check(not eco.auto_gather(w, &"gold"), "auto_gather fails without a source")
 
 
@@ -69,7 +78,10 @@ func test_production_queue_and_pop_cap() -> void:
 	var ts: TeamState = Game.team(0)
 	U.make_rich(0)
 	var keep = eco.get_keep(0)
+	# the starting household (peasants + guard) nearly fills the keep's housing: add headroom
+	U.place(&"house", 0, keep.get_center())
 	eco._recalc_pop(0)
+	check(ts.pop + 2 <= ts.pop_cap, "room for two peasants (%d/%d)" % [ts.pop, ts.pop_cap])
 	var pop0 := ts.pop
 	var food := ts.get_res(&"food")
 	var queued := []
@@ -232,6 +244,9 @@ func test_get_actions_logic() -> void:
 	var ts: TeamState = Game.team(0)
 	U.make_rich(0)
 	var barracks = U.place(&"barracks", 0, U.start_pos())
+	# housing beyond the starting household, so population is not what gates the actions below
+	U.place(&"house", 0, U.start_pos())
+	U.place(&"house", 0, U.start_pos())
 	var by_id := func(b, id):
 		for a in b.get_actions():
 			if a.id == id:

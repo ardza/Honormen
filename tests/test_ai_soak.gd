@@ -1,19 +1,53 @@
 extends "res://tests/test_ai_harness.gd"
-## Long runs: the real stub backend (robustness) and the fake backend (cost).
+## Long runs: the real game backend (robustness) and the fake backend (cost).
 
 
-func test_stub_backend_60s() -> void:
+func test_real_backend_60s() -> void:
 	await start_match({teams = [{id = 0, is_ai = true}, {id = 1, is_ai = true}], difficulty = &"hard"})
 	check_eq(Game.ais.size(), 2, "two commanders")
+	var start_total := {}
+	for t in Game.teams:
+		start_total[t.id] = _total(t.resources)
 	await simulate(60.0)
 	for a in Game.ais:
 		check(not a.is_inert(), "commander alive")
 		check(a.bb.time > 55.0, "AI clock advanced: %.1f" % a.bb.time)
 		check(a.get_debug_state().contains("army:"), "debug text")
-		check(a.builder.open_sites() <= int(a.bb.profile.max_sites), "no foundation spam on the stub")
-	# The stub economy can train nothing and never finishes a building: the AI must
-	# back off instead of hammering it.
-	check(Game.economy.get_buildings(1).size() <= 5, "bounded building requests: %d" % Game.economy.get_buildings(1).size())
+		check(a.builder.open_sites() <= int(a.bb.profile.max_sites), "no foundation spam")
+	# Against the real economy the opening minute must show progress without
+	# spam: a few finished buildings, bounded foundations, every peasant at work,
+	# and nothing bought that the treasury could not pay for.
+	for t in Game.teams:
+		var built := 0
+		var unfinished := 0
+		var spent := 0.0
+		for b in Game.economy.get_buildings(t.id):
+			if b.def_id == &"keep":
+				continue
+			spent += _total(b.def.get("cost", {}))
+			if b.is_constructed:
+				built += 1
+			else:
+				unfinished += 1
+		var ai = Game.ais[t.id]
+		check(built >= 2, "team %d finished buildings in the first minute (%d)" % [t.id, built])
+		check(unfinished <= int(ai.bb.profile.max_sites), "team %d open foundations bounded (%d)" % [t.id, unfinished])
+		check(built + unfinished <= 10, "team %d bounded building requests: %d" % [t.id, built + unfinished])
+		for r in t.resources:
+			check(float(t.resources[r]) >= 0.0, "team %d never overdraws %s" % [t.id, r])
+		var income: float = float(t.stats.get("gathered", 0.0))
+		check(spent + _total(t.resources) <= float(start_total[t.id]) + income + 1.0,
+				"team %d paid for what it built (spent %.0f, left %.0f, start %.0f, gathered %.0f)" % [t.id, spent,
+				_total(t.resources), start_total[t.id], income])
+		check(Game.economy.get_workers(t.id).size() >= 5, "team %d kept its peasants" % t.id)
+		check(Game.economy.get_idle_workers(t.id).size() <= 1, "team %d peasants are employed" % t.id)
+
+
+func _total(d: Dictionary) -> float:
+	var v := 0.0
+	for k in d:
+		v += float(d[k])
+	return v
 
 
 func test_four_ai_teams_stub() -> void:

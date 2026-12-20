@@ -6,6 +6,7 @@ extends Node
 ##   &"skirmish"  Every team starts with a keep, five peasants and a small guard.
 ##                A team is defeated when its keep is destroyed; the last team
 ##                standing wins. The human loses the moment their keep falls.
+##                With config.sandbox = true nothing is spawned at all (tests).
 ##   &"siege"     "Hold the Keep". The defender (Game.player_team) starts in a
 ##                palisaded, garrisoned position with extra stores. Every other
 ##                team is an attacker with no economy: it owns a war camp (supply
@@ -52,7 +53,10 @@ var _evaluate_queued: bool = false
 func setup(config: Dictionary) -> void:
 	mode = config.get("mode", &"skirmish")
 	difficulty = config.get("difficulty", &"normal")
-	if mode == &"siege":
+	if config.get("sandbox", false):
+		# Empty field: no bases, no waves, nobody can be defeated.
+		mode = &"skirmish"
+	elif mode == &"siege":
 		_setup_siege(config)
 	else:
 		mode = &"skirmish"

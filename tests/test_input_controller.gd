@@ -129,9 +129,9 @@ func test_input_paint_select() -> void:
 	check(not player.get_paint_state().active, "paint ends on release")
 	# Workers alone can be painted.
 	await aim(worker.get_center())
-	a.global_position += Vector3(60, 0, 60)
-	b.global_position += Vector3(60, 0, 60)
-	foe.global_position += Vector3(60, 0, 60)
+	a.destroy()
+	b.destroy()
+	foe.destroy()
 	await frames(2)
 	await hold(&"select", 0.6)
 	release(&"select")
@@ -143,9 +143,11 @@ func test_input_army_select() -> void:
 	await boot()
 	var near = spawn(&"levy_spearmen", 0, Vector3(3, 0, 0))
 	var near2 = spawn(&"knights", 0, Vector3(-3, 0, 2))
-	var away = spawn(&"archers", 0, Vector3(0, 0, 0))
+	# Far side of the map from the camera (which looks at `field`, near the player's start).
 	var size: Vector2 = Game.world.map_size
-	away.global_position = Game.world.snap_to_ground(Vector3(size.x - 30.0, 0, size.y - 30.0))
+	var away = Game.units.spawn_squad(&"archers", 0, Game.world.find_nearest_walkable(
+			Game.world.clamp_to_map(Vector3(size.x - field.x, 0, size.y - field.z), 20.0), 30.0))
+	check(away.get_center().distance_to(field) > 100.0, "far squad is far from the camera")
 	spawn(&"peasant", 0, Vector3(0, 0, 5))
 	await frames(2)
 	await tap(&"select_army")

@@ -48,6 +48,7 @@ func default_config() -> Dictionary:
 		start_resources = &"standard",
 		difficulty = &"normal",        # &"easy" | &"normal" | &"hard"
 		fog = true,
+		sandbox = false,               # true: no starting bases, no AI commanders (tests)
 		player_team = 0,
 		teams = [
 			{id = 0, is_ai = false},

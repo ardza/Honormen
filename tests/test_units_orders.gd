@@ -6,7 +6,7 @@ const Formations := preload("res://src/units/formations.gd")
 
 func arena(offset: Vector3 = Vector3.ZERO) -> Vector3:
 	var w = Game.world
-	return w.find_nearest_walkable(Vector3(w.map_size.x * 0.5, 0, w.map_size.y * 0.5) + offset, 20.0)
+	return find_open_ground(36.0, offset)
 
 
 func hdist(a: Vector3, b: Vector3) -> float:
@@ -42,7 +42,7 @@ func test_formation_slot_counts() -> void:
 
 
 func test_set_formation_and_stance() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var s = Game.units.spawn_squad(&"levy_spearmen", 0, arena())
 	s.set_formation(&"wedge")
 	check_eq(s.formation, &"line", "formation not in def.formations is rejected")
@@ -65,14 +65,15 @@ func test_set_formation_and_stance() -> void:
 
 
 func test_move_arrival_and_facing() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var s = Game.units.spawn_squad(&"men_at_arms", 0, p, {facing = Vector3(0, 0, -1)})
 	var dest := Game.world.find_nearest_walkable(p + Vector3(16, 0, 6), 10.0) as Vector3
 	s.order(&"move", {pos = dest, facing = Vector3(-1, 0, 0)})
 	check_eq(s.get_order().type, &"move")
 	check(not s.is_idle(), "moving squad is not idle")
-	await simulate(1.0)
+	# the squad first wheels 90 degrees towards the destination, then steps off
+	await simulate(1.5)
 	check(hdist(s.get_center(), p) > 0.8, "squad set off")
 	var t := 0.0
 	while not s.is_idle() and t < 30.0:
@@ -93,7 +94,7 @@ func test_move_arrival_and_facing() -> void:
 
 
 func test_column_marches_faster() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var a = Game.units.spawn_squad(&"levy_spearmen", 0, p, {facing = Vector3(1, 0, 0)})
 	var b = Game.units.spawn_squad(&"levy_spearmen", 0, p + Vector3(0, 0, 14), {facing = Vector3(1, 0, 0)})
@@ -110,7 +111,7 @@ func test_column_marches_faster() -> void:
 
 
 func test_order_queue_and_stop() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var s = Game.units.spawn_squad(&"hobelars", 0, p)
 	var p1 := p + Vector3(10, 0, 0)
@@ -148,7 +149,7 @@ func test_order_queue_and_stop() -> void:
 
 
 func test_worker_helpers_and_delegation() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var w = Game.units.spawn_squad(&"peasant", 0, p)
 	await simulate(0.2)
@@ -176,7 +177,7 @@ func test_worker_helpers_and_delegation() -> void:
 
 
 func test_stances_defensive_returns_hold_stays() -> void:
-	await start_match({fog = false})
+	await start_sandbox()
 	var p := arena()
 	var holder = Game.units.spawn_squad(&"men_at_arms", 0, p, {facing = Vector3(1, 0, 0)})
 	holder.set_stance(&"hold")

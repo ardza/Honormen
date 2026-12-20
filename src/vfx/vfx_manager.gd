@@ -359,7 +359,8 @@ func attach_smoke(node: Node3D, offset: Vector3 = Vector3.ZERO, size: float = 1.
 	return h
 
 
-## Ground ping: crisp expanding ring plus a brief vertical marker.
+## Ground ping: crisp expanding ring plus a brief vertical marker. Pings are the
+## player's own feedback (order markers, alerts), so they also show in the fog.
 func ping(pos: Vector3, color: Color = Color.WHITE, radius: float = 1.5) -> void:
 	_start_ring(pos, color, radius, 0.7, true)
 
@@ -524,11 +525,13 @@ func _update_camera() -> void:
 
 
 ## LOD + fog-of-war gate for a new effect.
-func _allowed(pos: Vector3, small: bool) -> bool:
+func _allowed(pos: Vector3, small: bool, ignore_fog: bool = false) -> bool:
 	if _has_cam:
 		var d := Vector2(pos.x - _focus.x, pos.z - _focus.z).length()
 		if d > ALL_FX_DISTANCE or (small and d > SMALL_FX_DISTANCE):
 			return false
+	if ignore_fog:
+		return true
 	var world = Game.world
 	if world != null and is_instance_valid(world) and world.has_method("is_visible_to"):
 		if not world.is_visible_to(Game.player_team, pos):
@@ -983,7 +986,7 @@ func _make_ground_fire(pos: Vector3, size: float, ttl: float) -> Node3D:
 
 
 func _start_ring(pos: Vector3, color: Color, radius: float, duration: float, marker: bool) -> void:
-	if not _allowed(pos, false):
+	if not _allowed(pos, false, marker):
 		return
 	var i := _ring_next
 	_ring_next = (_ring_next + 1) % MAX_RINGS

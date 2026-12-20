@@ -573,6 +573,9 @@ func destroy() -> void:
 	for s: Soldier in soldiers:
 		s.hp = 0.0
 		s.state = Soldier.DEAD
+		# drop duel references: soldiers are RefCounted and would leak as cycles
+		s.target = null
+		s.near = null
 	soldiers.clear()
 	_die()
 

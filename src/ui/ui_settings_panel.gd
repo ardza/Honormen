@@ -163,8 +163,13 @@ func reset_to_defaults() -> void:
 	_dirty = true
 	if InputHub.has_method("reset_settings"):
 		InputHub.reset_settings()
+		# Keys the hub has no default for fall back to the schema's own default.
+		var defaults := {}
+		for e in _schema:
+			if e.has("key") and e.has("default"):
+				defaults[String(e.key)] = e.default
 		for key: String in _rows:
-			_rows[key].set_value(UITheme.setting(key, _rows[key].value))
+			_rows[key].set_value(UITheme.setting(key, defaults.get(key, _rows[key].value)))
 	else:
 		for e in _schema:
 			if e.has("default") and _rows.has(String(e.key)):

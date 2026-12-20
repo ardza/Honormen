@@ -385,8 +385,21 @@ static func tint_ghost(ghost: Node3D, color: Color) -> void:
 
 # --------------------------------------------------------------- registry --
 
+## Buildings freed by anything other than their own destruction path (tests, teardown)
+## must leave the registries at once.
+func _on_building_exiting(b) -> void:
+	if _all.has(b):
+		_all.erase(b)
+		if _by_team.has(b.team):
+			_by_team[b.team].erase(b)
+		_tickers.erase(b)
+		_unrevealed.erase(b)
+
+
 func _register_building(b) -> void:
 	_all.append(b)
+	if not b.tree_exiting.is_connected(_on_building_exiting):
+		b.tree_exiting.connect(_on_building_exiting.bind(b))
 	if not _by_team.has(b.team):
 		_by_team[b.team] = []
 	_by_team[b.team].append(b)

@@ -31,7 +31,7 @@ func test_gather_dropoff_loop() -> void:
 	await U.wait_until(self, func(): return w.is_idle(), 60.0)
 	Events.resource_node_depleted.disconnect(cb)
 	check(node in gone, "resource_node_depleted emitted")
-	check(not node.is_alive(), "node dead")
+	check(not is_instance_valid(node) or not node.is_alive(), "node dead")
 	check(w.is_idle(), "worker idle with nothing left to mine")
 	check(w in eco.get_idle_workers(0), "listed as idle")
 	check(not eco.auto_gather(w, &"gold"), "auto_gather fails without a source")

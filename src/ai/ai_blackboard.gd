@@ -73,6 +73,26 @@ func valid(e) -> bool:
 	return Game.is_valid_entity(e)
 
 
+## Drops entities that died or were freed since the last refresh, so managers that run
+## between refreshes never touch a freed instance.
+func prune() -> void:
+	for arr: Array in [workers, military, carts, buildings]:
+		for i in range(arr.size() - 1, -1, -1):
+			if not Game.is_valid_entity(arr[i]):
+				arr.remove_at(i)
+	for k in by_def:
+		var arr: Array = by_def[k]
+		for i in range(arr.size() - 1, -1, -1):
+			if not Game.is_valid_entity(arr[i]):
+				arr.remove_at(i)
+	if not Game.is_valid_entity(lord):
+		lord = null
+	if not Game.is_valid_entity(keep):
+		keep = null
+	if not Game.is_valid_entity(forward_depot):
+		forward_depot = null
+
+
 func note(text: String) -> void:
 	notes.append("[%d:%02d] %s" % [int(time / 60.0), int(time) % 60, text])
 	if notes.size() > 8:

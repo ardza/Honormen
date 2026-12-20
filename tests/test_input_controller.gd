@@ -719,6 +719,22 @@ class FakeAbilitySquad extends Node3D:
 		return "Fake"
 	func get_health_fraction() -> float:
 		return 0.6
+	var supply: float = 1.0
+	var ammo: int = 10
+	var veterancy: int = 0
+	var is_routing: bool = false
+	func get_soldier_count() -> int:
+		return 6
+	func get_max_soldiers() -> int:
+		return 10
+	func get_max_ammo() -> int:
+		return 24
+	func is_idle() -> bool:
+		return true
+	func is_in_combat() -> bool:
+		return false
+	func get_soldier_positions() -> PackedVector3Array:
+		return PackedVector3Array([global_position])
 	func get_order() -> Dictionary:
 		return {type = &"idle"}
 	func order(_type: StringName, _args: Dictionary = {}, _queue: bool = false) -> void:

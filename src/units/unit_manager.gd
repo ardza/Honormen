@@ -65,6 +65,7 @@ func spawn_squad(def_id: StringName, team: int, pos: Vector3, opts: Dictionary =
 	s._batch = _renderer.batch_for(Defs.unit(def_id))
 	s.setup(def_id, team, Game.world.snap_to_ground(pos), opts)
 	squads.append(s)
+	s.tree_exiting.connect(_on_squad_exiting.bind(s))
 	Events.squad_spawned.emit(s)
 	return s
 
@@ -331,6 +332,12 @@ func _physics_process(delta: float) -> void:
 		squads = keep
 	if _tick % 900 == 0:
 		_attacked.clear()
+
+
+## A squad freed by anything other than its own death path (tests, scene teardown) must
+## leave the list at once: iterating a freed instance is a hard error.
+func _on_squad_exiting(s) -> void:
+	squads.erase(s)
 
 
 func _rebuild_grid() -> void:

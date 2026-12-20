@@ -122,6 +122,7 @@ func step(delta: float) -> void:
 		var trickle: Dictionary = bb.profile.trickle
 		for r in trickle:
 			ts.add(r, float(trickle[r]))
+	bb.prune()
 	var ran := 0
 	for task in _schedule:
 		if bb.time < float(task.next):

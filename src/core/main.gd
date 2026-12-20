@@ -72,20 +72,6 @@ func _process(_delta: float) -> void:
 	if _frames_left < 0:
 		return
 	_frames_left -= 1
-	if OS.has_environment("HM_OFF") and _frames_left == 100 and _match:
-		for nm in OS.get_environment("HM_OFF").split(","):
-			var n := _match.get_node_or_null(nm)
-			if n == null and nm == "Audio":
-				n = Audio
-			if n:
-				n.process_mode = Node.PROCESS_MODE_DISABLED
-				if n is Node3D or n is CanvasLayer:
-					n.visible = false
-	if OS.has_environment("HM_PROFILE") and _frames_left % 20 == 0:
-		printerr("frame_left=%d wall_ms=%d process_ms=%.1f physics_ms=%.1f objs=%d" % [_frames_left, Time.get_ticks_msec(),
-			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
-			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-			Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	if _warp and not Game.headless:
 		# Software renderers manage ~1 fps on the full scene; while fast-forwarding, draw nothing
 		# in a tiny window, then restore the scene and size for the final frames.

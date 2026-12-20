@@ -70,6 +70,8 @@ func tick() -> void:
 func open_sites() -> int:
 	var n := 0
 	for b in bb.buildings:
+		if not Game.is_valid_entity(b):
+			continue
 		if not b.is_constructed and not b.def.get("is_wall", false) \
 				and not _abandoned.has(b.get_instance_id()):
 			n += 1

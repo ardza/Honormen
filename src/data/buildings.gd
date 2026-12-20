@@ -19,7 +19,7 @@ const BUILDINGS := {
 	&"keep": {
 		name = "Keep", desc = "Seat of your lord. Lose it and the day is lost.", icon = &"keep",
 		category = &"economy", cost = {wood = 400, stone = 400}, build_time = 120.0, hp = 4500.0,
-		size = Vector2i(4, 4), material = &"stone", provides_pop = 10,
+		size = Vector2i(4, 4), material = &"stone", provides_pop = 16,
 		trains = [&"peasant", &"supply_cart", &"lord"], researches = [],
 		dropoff = [&"food", &"wood", &"stone", &"iron", &"gold"],
 		supply_radius = 34.0, supply_stock = 1000.0, supply_source = true,

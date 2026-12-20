@@ -89,7 +89,7 @@ func launch(from: Vector3, aim: Vector3, tvel: Vector3, spec: Dictionary, team: 
 	aim.z += tvel.z * T * 0.9
 	# scatter
 	var acc := clampf(float(spec.get("accuracy", 0.7)), 0.0, 1.0)
-	var sc := (1.0 - acc) * (0.5 + d * 0.085)
+	var sc := (1.0 - acc) * (0.5 + d * 0.07)
 	if sc > 0.0:
 		var a := randf() * TAU
 		var r := sqrt(randf()) * sc

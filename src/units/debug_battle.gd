@@ -5,7 +5,7 @@ extends Node3D
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --fixed-fps 30 --resolution 1280x720 \
 ##       res://src/units/debug_battle.tscn -- --scenario=battle --frames=240 --screenshot=/abs/out.png
 ##
-## Scenarios: battle (default), lineup, charge, siege, volley.  --height=N sets the camera height.
+## Scenarios: battle (default), lineup, charge, siege, volley, duel (--a=<id> --b=<id> [--brace] [--form=<id>]).  --height=N sets the camera height.
 
 const MatchScript := preload("res://src/core/match.gd")
 
@@ -129,6 +129,34 @@ func _setup_siege(c: Vector3) -> void:
 	_spawn(&"supply_cart", 0, c + Vector3(-20, 0, 8), Vector3(1, 0, 0)).order(&"move", {pos = c + Vector3(-6, 0, 14)})
 	for i in 3:
 		_spawn(&"peasant", 0, c + Vector3(-14 + i * 3, 0, 14), Vector3(1, 0, 0)).set_working(&"chop", c)
+
+
+## --scenario=duel --a=<unit id> --b=<unit id> [--brace] [--form=<formation for a>]
+func _setup_duel(c: Vector3) -> void:
+	var ida: StringName = &"levy_spearmen"
+	var idb: StringName = &"knights"
+	var brace := false
+	var form: StringName = &""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--a="):
+			ida = StringName(arg.trim_prefix("--a="))
+		elif arg.begins_with("--b="):
+			idb = StringName(arg.trim_prefix("--b="))
+		elif arg == "--brace":
+			brace = true
+		elif arg.begins_with("--form="):
+			form = StringName(arg.trim_prefix("--form="))
+	var a := _spawn(ida, 0, c + Vector3(-12, 0, 0), Vector3(1, 0, 0))
+	var b := _spawn(idb, 1, c + Vector3(14, 0, 0), Vector3(-1, 0, 0))
+	if form != &"":
+		a.set_formation(form)
+	if brace:
+		a.use_ability(&"brace")
+	else:
+		a.order(&"attack", {target = b})
+	b.order(&"attack", {target = a})
+	Events.squad_routed.connect(func(s): print("routed: ", s.name, " at ", Game.units.time))
+	Events.squad_destroyed.connect(func(s): print("destroyed: ", s.name, " at ", Game.units.time))
 
 
 func _setup_volley(c: Vector3) -> void:

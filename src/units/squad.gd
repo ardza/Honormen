@@ -539,7 +539,7 @@ func _kill(s: Soldier, killer) -> void:
 	if soldiers.is_empty():
 		_die()
 		return
-	morale_shock(90.0 / _max_count * (1.0 + 0.3 * (_recent_losses - 1.0)))
+	morale_shock(72.0 / _max_count * (1.0 + 0.3 * (_recent_losses - 1.0)))
 
 
 func _on_kill(victim: Squad) -> void:
@@ -1144,7 +1144,8 @@ func _eval_morale(dt: float) -> void:
 			if o._has_melee or o._has_ranged:
 				foe += o._strength
 				foe_near = true
-				if d2 < (o._radius + _radius + 4.0) * (o._radius + _radius + 4.0):
+				if o._auto and o._has_melee and not o._buildings_only and not o.is_routing \
+						and d2 < (o._radius + _radius + 4.0) * (o._radius + _radius + 4.0):
 					foe_close = true
 	_shock_mult = (1.0 - 0.08 * veterancy) * (0.8 if aura > 0.0 else 1.0) * (0.75 if _inspire_t > 0.0 else 1.0)
 	if _rout_immune:
@@ -2224,6 +2225,9 @@ func _melee_attack(s: Soldier, t: Soldier) -> void:
 		dmg *= vs._form.front_def
 		if vs._braced:
 			dmg *= 0.85
+		# horsemen cannot get past a hedge of levelled points
+		if _mounted and vs._reach >= 2.0 and vs.is_braced():
+			dmg *= 0.55
 	else:
 		dmg *= (1.25 if fl == 1 else 1.5) * vs._form.flank_vuln
 		vs.morale_shock((4.0 if fl == 1 else 8.0) / maxf(4.0, vs._max_count))
@@ -2256,7 +2260,7 @@ func _charge_impact(s: Soldier, t: Soldier) -> void:
 	if _mounted and fl == 0 and vs.is_braced() and vs._reach >= 2.0 and vs._has_melee:
 		# ran onto planted spears: the charge is turned back on the riders
 		var rb = vs._bonus_vs.get(category)
-		var rdmg: float = (vs._melee_base * (rb if rb != null else 1.0) * 1.7 + _melee_base * strength * 0.8) * speed_f
+		var rdmg: float = (vs._melee_base * (rb if rb != null else 1.0) * 2.4 + _melee_base * strength * 0.8) * speed_f
 		s.vel = Vector3(-dx, 0, -dz) * 3.0
 		s.knock = 0.7
 		morale_shock(48.0 / maxf(4.0, _max_count))

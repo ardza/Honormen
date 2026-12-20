@@ -183,7 +183,8 @@ func get_projectile_count() -> int:
 
 
 ## Damages squads (and buildings, via Game.economy) in a radius. Friendly fire if team_filter = -1;
-## otherwise only enemies of `team_filter` are hurt. Full damage in the inner 40 %, falling to 35 % at the rim.
+## otherwise only enemies of `team_filter` are hurt. Soldiers take full damage at the centre, falling off
+## quadratically to 15 % at the rim; buildings take the full amount.
 func apply_area_damage(pos: Vector3, radius: float, damage: float, dmg_type: StringName, source = null, team_filter: int = -1) -> void:
 	area_damage(pos, radius, damage, dmg_type, source, team_filter, false, 1.0)
 
@@ -215,7 +216,8 @@ func area_damage(pos: Vector3, radius: float, damage: float, dmg_type: StringNam
 				var rr := radius + o.radius * 0.5
 				if d2 > rr * rr:
 					continue
-				var f := clampf(1.0 - (sqrt(d2) / radius - 0.4) / 0.6 * 0.65, 0.35, 1.0)
+				var f := clampf(1.15 - sqrt(d2) / radius, 0.0, 1.0)
+				f = maxf(0.15, f * f)
 				var sq: Squad = o.squad
 				if not sq._alive:
 					continue

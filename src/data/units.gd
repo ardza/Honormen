@@ -18,9 +18,15 @@ extends RefCounted
 ##   bonus_vs    {category: mult}
 ##   formations  [formation ids] (first = default), abilities [ability ids]
 ##   siege_mult  damage multiplier vs buildings (default 0.15)
+##   shield      0..1 chance to block a frontal melee hit (also helps against missiles)
+##   mounted, crew (figures drawn on an engine), flammable, buildings_only, setup_time
+##   visual      mesh set used by the unit renderer; radius = body radius (m);
+##   spacing     file spacing in formation (m); mass = charge/knockback weight (foot = 1)
+##   aura_radius / aura_morale   morale aura of the lord
 
 const UNITS := {
 	&"peasant": {
+		visual = &"peasant", radius = 0.4, spacing = 1.5,
 		name = "Peasant", desc = "Gathers, builds and repairs. Fights poorly.", icon = &"hammer",
 		category = &"worker", count = 1, cost = {food = 50}, pop = 1, train_time = 12.0,
 		trained_at = &"keep", hp = 40.0, armor = {slash = 0.0, pierce = 0.0, blunt = 0.0},
@@ -30,6 +36,7 @@ const UNITS := {
 		carry = 10.0, gather_rate = 0.9, build_rate = 1.0, siege_mult = 0.3,
 	},
 	&"levy_spearmen": {
+		visual = &"spear", radius = 0.4, spacing = 1.35,
 		name = "Levy Spearmen", desc = "Cheap spear militia. Brace to stop cavalry cold.", icon = &"spear",
 		category = &"infantry", count = 12, cost = {food = 90, wood = 40}, pop = 2, train_time = 18.0,
 		trained_at = &"barracks", hp = 55.0, armor = {slash = 0.15, pierce = 0.10, blunt = 0.05},
@@ -39,6 +46,7 @@ const UNITS := {
 		formations = [&"line", &"spear_wall", &"column", &"loose"], abilities = [&"brace"],
 	},
 	&"men_at_arms": {
+		visual = &"sword", radius = 0.42, spacing = 1.35,
 		name = "Men-at-Arms", desc = "Armoured sword and shield. The backbone of the line.", icon = &"sword",
 		category = &"infantry", count = 10, cost = {food = 110, iron = 60}, pop = 2, train_time = 24.0,
 		trained_at = &"barracks", requires = [&"blacksmith"], hp = 85.0,
@@ -50,6 +58,7 @@ const UNITS := {
 		shield = 0.45,
 	},
 	&"archers": {
+		visual = &"bow", radius = 0.4, spacing = 1.5,
 		name = "Longbowmen", desc = "Massed arrow volleys at long range. Fragile in melee.", icon = &"bow",
 		category = &"ranged", count = 10, cost = {food = 70, wood = 70}, pop = 2, train_time = 20.0,
 		trained_at = &"archery_range", hp = 42.0, armor = {slash = 0.05, pierce = 0.05, blunt = 0.0},
@@ -61,6 +70,7 @@ const UNITS := {
 		formations = [&"line", &"loose", &"column"], abilities = [&"volley", &"fire_arrows"],
 	},
 	&"crossbowmen": {
+		visual = &"crossbow", radius = 0.4, spacing = 1.6,
 		name = "Crossbowmen", desc = "Slow, armour-piercing bolts. Deploy pavises for cover.", icon = &"crossbow",
 		category = &"ranged", count = 8, cost = {food = 80, wood = 50, iron = 40}, pop = 2, train_time = 24.0,
 		trained_at = &"archery_range", requires = [&"blacksmith"], hp = 55.0,
@@ -73,6 +83,7 @@ const UNITS := {
 		formations = [&"line", &"loose", &"column"], abilities = [&"pavise"],
 	},
 	&"hobelars": {
+		visual = &"light_horse", radius = 0.8, spacing = 2.3, mass = 2.5,
 		name = "Hobelars", desc = "Light horse. Scouts, raiders and supply-line cutters.", icon = &"horse",
 		category = &"cavalry", count = 6, cost = {food = 120, wood = 30, gold = 20}, pop = 3, train_time = 26.0,
 		trained_at = &"stable", hp = 90.0, armor = {slash = 0.15, pierce = 0.10, blunt = 0.10},
@@ -83,6 +94,7 @@ const UNITS := {
 		mounted = true,
 	},
 	&"knights": {
+		visual = &"knight", radius = 0.85, spacing = 2.4, mass = 4.0,
 		name = "Knights", desc = "Heavy lancers. A charge that breaks lines — and morale.", icon = &"lance",
 		category = &"cavalry", count = 6, cost = {food = 160, iron = 110, gold = 60}, pop = 4, train_time = 38.0,
 		trained_at = &"stable", requires = [&"blacksmith"], hp = 170.0,
@@ -94,6 +106,7 @@ const UNITS := {
 		mounted = true,
 	},
 	&"lord": {
+		visual = &"lord", radius = 0.45, spacing = 1.5,
 		name = "Banner Lord", desc = "Your liege and his household guard. Steadies nearby troops; rallies the broken.",
 		icon = &"crown",
 		category = &"hero", count = 4, cost = {food = 200, gold = 150}, pop = 3, train_time = 45.0,
@@ -105,6 +118,7 @@ const UNITS := {
 		aura_radius = 22.0, aura_morale = 12.0, unique = true,
 	},
 	&"battering_ram": {
+		visual = &"ram", radius = 1.7, spacing = 4.0, mass = 8.0,
 		name = "Battering Ram", desc = "Covered ram. Shatters gates and walls; shrugs off arrows.", icon = &"ram",
 		category = &"siege", count = 1, cost = {wood = 220, iron = 40}, pop = 3, train_time = 40.0,
 		trained_at = &"siege_workshop", hp = 600.0, armor = {slash = 0.6, pierce = 0.9, blunt = 0.3},
@@ -114,6 +128,7 @@ const UNITS := {
 		siege_mult = 1.0, crew = 4, flammable = true, buildings_only = true,
 	},
 	&"mangonel": {
+		visual = &"mangonel", radius = 1.6, spacing = 4.0, mass = 8.0,
 		name = "Mangonel", desc = "Hurls stones over walls. Devastating to structures and packed formations.",
 		icon = &"catapult",
 		category = &"siege", count = 1, cost = {wood = 260, iron = 80, gold = 50}, pop = 4, train_time = 50.0,
@@ -125,6 +140,7 @@ const UNITS := {
 		siege_mult = 1.0, crew = 3, flammable = true, setup_time = 3.0,
 	},
 	&"supply_cart": {
+		visual = &"cart", radius = 1.2, spacing = 3.0, mass = 5.0,
 		name = "Supply Cart", desc = "Hauls food and arrows from the keep to forward depots. Guard it.", icon = &"cart",
 		category = &"support", count = 1, cost = {food = 40, wood = 60}, pop = 1, train_time = 15.0,
 		trained_at = &"keep", hp = 160.0, armor = {slash = 0.2, pierce = 0.4, blunt = 0.1},

@@ -71,7 +71,8 @@ func is_buildable(cell: Vector2i) -> bool:
 
 ## Structures call this when placed/destroyed. `kind`: &"building" | &"wall" | &"gate_open" | &"gate_closed".
 ## Blocked cells stop movement and line of sight (walls) and grant cover to adjacent cells.
-func set_cells_blocked(cells: Array, blocked: bool, kind: StringName = &"building") -> void:
+## `team` matters for gates: gate cells stay walkable for paths requested with opts.team == team.
+func set_cells_blocked(cells: Array, blocked: bool, kind: StringName = &"building", team: int = -1) -> void:
 	for c in cells:
 		if blocked:
 			_blocked[c] = kind
@@ -80,14 +81,15 @@ func set_cells_blocked(cells: Array, blocked: bool, kind: StringName = &"buildin
 
 # --- navigation ---
 ## Path of ground points from `from` to `to` (inclusive of destination, or the
-## nearest reachable point). opts: {allow_partial = true}. Empty if impossible.
+## nearest reachable point). opts: {team: int (own gates are passable), allow_partial = true,
+## size: float (unit radius; siege engines need wider gaps)}. Empty if impossible.
 func find_path(from: Vector3, to: Vector3, opts: Dictionary = {}) -> PackedVector3Array:
 	return PackedVector3Array([snap_to_ground(to)])
 
 func find_nearest_walkable(pos: Vector3, max_radius: float = 20.0) -> Vector3:
 	return snap_to_ground(pos)
 
-func is_reachable(from: Vector3, to: Vector3) -> bool:
+func is_reachable(from: Vector3, to: Vector3, team: int = -1) -> bool:
 	return true
 
 ## True if no wall/structure/dense terrain blocks a straight line (for ranged fire and sight).

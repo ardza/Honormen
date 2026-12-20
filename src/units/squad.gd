@@ -56,6 +56,10 @@ func get_health_fraction() -> float:
 func get_display_name() -> String:
 	return def.get("name", "Squad")
 
+## World positions of living soldiers (selection outlines, minimap dots, VFX).
+func get_soldier_positions() -> PackedVector3Array:
+	return PackedVector3Array([global_position])
+
 func get_facing() -> Vector3:
 	return -global_transform.basis.z
 

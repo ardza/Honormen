@@ -108,6 +108,10 @@ func is_burning() -> bool:
 func toggle_gate() -> void:
 	pass
 
+## Called by a squad that reached this building on a &"garrison" order. Returns false if full/not allowed.
+func garrison_squad(squad) -> bool:
+	return false
+
 func get_garrison() -> Array:
 	return []
 

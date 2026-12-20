@@ -11,6 +11,7 @@ extends Node
 ##   --focus=battle|home|enemy|army   aim the camera before the screenshot
 ##   --zoom=N             camera zoom (metres) for the screenshot
 ##   --report=N           print a state summary every N frames (and at the end)
+##   --demo=build|orders  open a radial menu for the screenshot
 ##   --nofog              disable fog of war
 
 const MatchScript := preload("res://src/core/match.gd")
@@ -20,6 +21,7 @@ var _match: Node = null
 var _frames_left: int = -1
 var _screenshot_path: String = ""
 var _warp: bool = false
+var _demo: String = ""
 var _report: int = 0
 var _shot_size: Vector2i = Vector2i.ZERO
 var _force_pad: bool = false
@@ -52,6 +54,8 @@ func _ready() -> void:
 			_shot_size = Vector2i(int(wh[0]), int(wh[1]))
 		elif a.begins_with("--report="):
 			_report = int(a.trim_prefix("--report="))
+		elif a.begins_with("--demo="):
+			_demo = a.trim_prefix("--demo=")
 		elif a == "--pad":
 			_force_pad = true
 		elif a == "--nofog":
@@ -72,6 +76,15 @@ func _process(_delta: float) -> void:
 	if _frames_left < 0:
 		return
 	_frames_left -= 1
+	if _force_pad and InputHub.has_method("set_device") and not InputHub.is_gamepad():
+		InputHub.set_device(&"gamepad")
+	if _frames_left == 8 and _demo != "" and Game.player:
+		match _demo:
+			"build":
+				Input.action_press(&"radial_build")
+			"orders":
+				Game.player.select_army(false)
+				Input.action_press(&"radial_command")
 	if _warp and not Game.headless:
 		# Software renderers manage ~1 fps on the full scene; while fast-forwarding, draw nothing
 		# in a tiny window, then restore the scene and size for the final frames.
@@ -143,8 +156,6 @@ func _aim_camera() -> void:
 			var k = Game.economy.get_keep(Game.player_team)
 			if k:
 				pos = k.get_center()
-	if _force_pad and InputHub.has_method("set_device"):
-		InputHub.set_device(&"gamepad")
 	if pos != null:
 		Game.player.snap_camera_to(pos)
 	if _zoom > 0.0 and Game.player.get("rig") != null:

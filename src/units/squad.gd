@@ -2311,6 +2311,9 @@ func _hit_building(s: Soldier, b, hit_pos: Vector3) -> void:
 
 func _fire(s: Soldier) -> void:
 	var tg = _fire_target
+	if not Game.is_valid_entity(tg):
+		_fire_target = null
+		return
 	var aim: Vector3
 	var tvel := Vector3.ZERO
 	var tb = null

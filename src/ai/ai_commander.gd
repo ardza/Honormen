@@ -123,6 +123,12 @@ func step(delta: float) -> void:
 		for r in trickle:
 			ts.add(r, float(trickle[r]))
 	bb.prune()
+	for arr: Array in [military.main, military.siege, military.guard, military.raiders, military.reserve, supply.depots]:
+		for i in range(arr.size() - 1, -1, -1):
+			if not Game.is_valid_entity(arr[i]):
+				arr.remove_at(i)
+	if not Game.is_valid_entity(military.scout):
+		military.scout = null
 	var ran := 0
 	for task in _schedule:
 		if bb.time < float(task.next):

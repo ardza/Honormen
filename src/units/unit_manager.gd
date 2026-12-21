@@ -16,8 +16,8 @@ const UnitRenderer := preload("res://src/units/unit_renderer.gd")
 
 const HASH_CELL := 3.0
 const HASH_INV := 1.0 / HASH_CELL
-const CORPSE_TIME := 9.0
-const MAX_CORPSES := 260
+const CORPSE_TIME := 45.0         # the fallen stay on the field: a battle leaves a mark
+const MAX_CORPSES := 420
 const PATHS_PER_TICK := 4
 
 ## Living squads (may briefly contain squads that died this tick: check is_alive()).
@@ -321,6 +321,11 @@ func _physics_process(delta: float) -> void:
 		for c: Soldier in corpses:
 			c.death_t += delta
 			c.prev_pos = c.pos
+			if c.death_t < 0.6:
+				# thrown back by the blow that killed him
+				c.pos.x += c.vel.x * delta
+				c.pos.z += c.vel.z * delta
+				c.vel *= 0.82
 		while not corpses.is_empty() and corpses[0].death_t > CORPSE_TIME:
 			corpses.pop_front()
 	if _purge:
@@ -350,6 +355,8 @@ func _rebuild_grid() -> void:
 		if not sq._alive or sq._garrison != null:
 			continue
 		for s: Soldier in sq.soldiers:
+			s.duel_prev = s.duel_n
+			s.duel_n = 0
 			var key := int(s.pos.x * HASH_INV) + int(s.pos.z * HASH_INV) * 4096
 			var arr = grid.get(key)
 			if arr == null:

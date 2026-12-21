@@ -5,8 +5,9 @@ const Api := preload("res://tests/test_units_api.gd")
 
 
 func arena(offset: Vector3 = Vector3.ZERO) -> Vector3:
-	var w = Game.world
-	return find_open_ground(36.0, offset)
+	# 32 m is the largest clear patch on the test map: asking for 36 silently fell back
+	# to the map centre, a ford in a forest (slow ground, trees in the way)
+	return find_open_ground(32.0, offset)
 
 
 func hdist(a: Vector3, b: Vector3) -> float:
@@ -86,9 +87,10 @@ func test_flank_and_rear_bonus() -> void:
 	var p := arena()
 	# victim faces +X; attackers stand in front (east) and behind (west)
 	var victim = Game.units.spawn_squad(&"levy_spearmen", 1, p, {facing = Vector3(1, 0, 0)})
-	var front = Game.units.spawn_squad(&"men_at_arms", 0, p + Vector3(12, 0, 0))
-	var rear = Game.units.spawn_squad(&"men_at_arms", 0, p + Vector3(-12, 0, 0))
-	var side = Game.units.spawn_squad(&"men_at_arms", 0, p + Vector3(0, 0, 12))
+	# (far enough apart that nobody on hold stance turns to face a neighbour)
+	var front = Game.units.spawn_squad(&"men_at_arms", 0, p + Vector3(17, 0, 0))
+	var rear = Game.units.spawn_squad(&"men_at_arms", 0, p + Vector3(-17, 0, 0))
+	var side = Game.units.spawn_squad(&"men_at_arms", 0, p + Vector3(0, 0, 17))
 	for s in [victim, front, rear, side]:
 		s.set_stance(&"hold")
 	await simulate(0.2)
@@ -286,7 +288,9 @@ func test_veterancy_gain() -> void:
 	for i in 5:
 		s.add_xp(100000.0)
 	check_eq(s.veterancy, 3, "capped at 3")
-	# earned in battle
+	# earned in battle (the veteran men-at-arms leave first: standing 20 m away on defensive
+	# stance they used to wander over and take the kills, which made this check flaky)
+	s.destroy()
 	var vet = Game.units.spawn_squad(&"knights", 0, p + Vector3(0, 0, 20), {facing = Vector3(1, 0, 0)})
 	for i in 3:
 		var prey = Game.units.spawn_squad(&"peasant", 1, p + Vector3(8 + i * 2, 0, 20))

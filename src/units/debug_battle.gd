@@ -5,7 +5,7 @@ extends Node3D
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --fixed-fps 30 --resolution 1280x720 \
 ##       res://src/units/debug_battle.tscn -- --scenario=battle --frames=240 --screenshot=/abs/out.png
 ##
-## Scenarios: battle (default), lineup, charge, siege, volley, duel (--a=<id> --b=<id> [--brace] [--form=<id>]).  --height=N sets the camera height.
+## Scenarios: battle (default), lineup, charge, siege, volley, flank (--delay=N), duel (--a=<id> --b=<id> [--brace] [--form=<id>]).  --height=N sets the camera height.
 
 const MatchScript := preload("res://src/core/match.gd")
 
@@ -29,18 +29,54 @@ func _ready() -> void:
 	var cfg := Game.default_config()
 	cfg.map_seed = 7
 	cfg.fog = false
+	cfg.sandbox = not ("--bases" in OS.get_cmdline_user_args())
 	var m := MatchScript.new()
 	m.name = "Match"
 	add_child(m)
 	m.start(cfg)
 	_scenery()
 	var c: Vector3 = Game.world.map_data.start_positions[0] + Vector3(22, 0, 4)
+	if cfg.sandbox:
+		for r in [36.0, 28.0, 22.0, 16.0, 10.0]:
+			c = _open_ground(r)
+			if c.y > -500.0:
+				break
 	_cam = Camera3D.new()
 	add_child(_cam)
 	_cam.fov = 50.0
 	_cam.look_at_from_position(c + Vector3(0, _height, _height * 0.85), c)
 	_cam.current = true
 	call("_setup_" + _scenario, c)
+
+
+## Centre of the level, walkable grass patch nearest the map centre.
+func _open_ground(radius: float) -> Vector3:
+	var w = Game.world
+	var c0: Vector2i = w.world_to_cell(Vector3(w.map_size.x * 0.5, 0.0, w.map_size.y * 0.5))
+	var rc := int(ceil(radius / w.CELL))
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	for cz in range(rc, w.grid_size.y - rc, 2):
+		for cx in range(rc, w.grid_size.x - rc, 2):
+			var d := Vector2(cx - c0.x, cz - c0.y).length_squared()
+			if d >= best_d:
+				continue
+			var ok := true
+			for dz in range(-rc, rc + 1, 2):
+				for dx in range(-rc, rc + 1, 2):
+					var cell := Vector2i(cx + dx, cz + dz)
+					var p: Vector3 = w.cell_to_world(cell)
+					if not w.is_walkable(cell) or w.get_slope(p) > 0.25 or w.get_terrain_type(p) not in [&"grass", &"road"]:
+						ok = false
+						break
+				if not ok:
+					break
+			if ok and w.get_trees_in_radius(w.cell_to_world(Vector2i(cx, cz)), radius).is_empty():
+				best = Vector2i(cx, cz)
+				best_d = d
+	if best.x < 0:
+		return Vector3(0, -1000, 0)
+	return w.cell_to_world(best)
 
 
 func _scenery() -> void:
@@ -155,8 +191,36 @@ func _setup_duel(c: Vector3) -> void:
 	else:
 		a.order(&"attack", {target = b})
 	b.order(&"attack", {target = a})
-	Events.squad_routed.connect(func(s): print("routed: ", s.name, " at ", Game.units.time))
-	Events.squad_destroyed.connect(func(s): print("destroyed: ", s.name, " at ", Game.units.time))
+	Events.squad_routed.connect(func(s): print("routed: %s at %.1f (%d men)" % [s.name, Game.units.time, s.get_soldier_count()]))
+	Events.squad_rallied.connect(func(s): print("rallied: %s at %.1f" % [s.name, Game.units.time]))
+	Events.squad_destroyed.connect(func(s): print("destroyed: %s at %.1f" % [s.name, Game.units.time]))
+
+
+## Hammer and anvil: blue swords pin a red spear line while blue knights ride round the back.
+func _setup_flank(c: Vector3) -> void:
+	var red := _spawn(&"levy_spearmen", 1, c + Vector3(8, 0, 0), Vector3(-1, 0, 0))
+	var red2 := _spawn(&"men_at_arms", 1, c + Vector3(8, 0, 12), Vector3(-1, 0, 0))
+	var anvil := _spawn(&"men_at_arms", 0, c + Vector3(-10, 0, 0), Vector3(1, 0, 0))
+	var anvil2 := _spawn(&"levy_spearmen", 0, c + Vector3(-10, 0, 12), Vector3(1, 0, 0))
+	anvil.order(&"attack", {target = red})
+	anvil2.order(&"attack", {target = red2})
+	red.order(&"attack", {target = anvil})
+	red2.order(&"attack", {target = anvil2})
+	_spawn(&"archers", 0, c + Vector3(-26, 0, 6), Vector3(1, 0, 0)).set_stance(&"hold")
+	var hammer := _spawn(&"knights", 0, c + Vector3(44, 0, -6), Vector3(-1, 0, 0))
+	hammer.set_stance(&"hold")
+	var delay := 9.0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--delay="):
+			delay = float(arg.trim_prefix("--delay="))
+	get_tree().create_timer(delay, false, true).timeout.connect(func():
+		if Game.is_valid_entity(hammer) and Game.is_valid_entity(red):
+			hammer.order(&"attack", {target = red}))
+	for sig in [Events.squad_routed, Events.squad_rallied, Events.squad_destroyed]:
+		sig.connect(func(s): print("%s: %s team %d at %.1f (%d men)" % [sig.get_name(), s.name, s.team, Game.units.time,
+			s.get_soldier_count()]))
+	Events.squad_flanked.connect(func(s, _a, side): print("flanked: %s side %d at %.1f" % [s.name, side, Game.units.time]))
+	Events.squad_charged.connect(func(s, _t): print("charge: %s at %.1f" % [s.name, Game.units.time]))
 
 
 func _setup_volley(c: Vector3) -> void:
@@ -168,10 +232,23 @@ func _setup_volley(c: Vector3) -> void:
 	_spawn(&"levy_spearmen", 1, c + Vector3(14, 0, 8), Vector3(-1, 0, 0))
 
 
+func _physics_process(_delta: float) -> void:
+	if not ("--trace" in OS.get_cmdline_user_args()) or Game.units == null or Engine.get_physics_frames() % 30 != 0:
+		return
+	var line := "t=%.0f" % Game.units.time
+	for sq in Game.units.get_squads():
+		line += "  | %s n=%d eng=%d mor=%.0f sta=%.2f%s" % [sq.def_id, sq.get_soldier_count(), sq._engaged_n, sq.morale,
+			sq.get_stamina(), " ROUT" if sq.is_routing else ""]
+	print(line)
+
+
 func _process(_delta: float) -> void:
 	if _frames < 0:
 		return
 	_frames -= 1
+	if "--warp" in OS.get_cmdline_user_args() and not Game.headless:
+		# software renderers crawl: draw nothing until the last frames
+		get_viewport().disable_3d = _frames > 6
 	if _frames == 0:
 		if _shot != "" and not Game.headless:
 			await RenderingServer.frame_post_draw

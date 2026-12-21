@@ -117,7 +117,7 @@ func draw(f: float) -> void:
 			buf[o + 15] = pose + (0.25 if s.leader else 0.0)
 			buf[o + 16] = s.walk
 			buf[o + 17] = s.anim
-			buf[o + 18] = minf(s.knock, 0.75) if s.knock > 0.0 else 0.0
+			buf[o + 18] = minf(s.knock, 0.75) if s.knock > 0.0 else minf(s.flinch, 0.3) * 0.9
 			buf[o + 19] = minf(s.speed * inv_walk, 2.0)
 			o += STRIDE
 		b.n += cnt

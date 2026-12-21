@@ -73,3 +73,10 @@ signal camera_focus_requested(pos: Vector3)
 signal camera_shake_requested(strength: float, pos: Vector3)
 signal rumble_requested(weak: float, strong: float, duration: float)
 signal settings_changed()
+
+# --- battle moments (appended; consumed by VFX callouts / audio; HUD and AI may listen) ---
+signal squad_charged(squad, target)            # a charge begins (run-up started); target may be null
+signal squad_flanked(squad, attacker, side: int)   # 1 = flank, 2 = rear; throttled per victim
+signal combat_callout(pos: Vector3, kind: StringName, team: int)
+#   kinds: &"charge" &"flanked" &"rear" &"routed" &"rallied" &"spears_hold" &"shield_wall"
+#          &"exhausted" &"volley" &"wiped_out"; team = the squad the moment happened to / belongs to

@@ -15,7 +15,9 @@ extends Node3D
 ##   attach_smoke(node, offset = ZERO, size = 1) -> Node3D  chimney smoke; free it or detach_fire() it
 ##   ping(pos, color = WHITE, radius = 1.5)    ground ring + vertical marker
 ##   ring(pos, color, radius, duration = 0.8)  plain expanding ground ring (ability areas)
-##   add_decal(kind, pos, radius, life = 40)   &"scorch" | &"crater" | &"trample"
+##   add_decal(kind, pos, radius, life = 40)   &"scorch" | &"crater" | &"trample" | &"blood"
+##   callout(pos, text, color = WHITE, size = 1)   rising billboard word over the battlefield
+##   callouts                                  the callout layer (vfx_callouts.gd): say_kind(), live_count()
 ##   get_wind() / set_wind(v)                  global wind (smoke leans with it)
 ##   get_stats(), get_live_effect_count()      for debugging / tests
 ##
@@ -23,10 +25,11 @@ extends Node3D
 ## skipped far from the camera and anything hidden by the fog of war is skipped.
 
 const FireScript := preload("res://src/vfx/vfx_fire.gd")
+const CalloutScript := preload("res://src/vfx/vfx_callouts.gd")
 
 const MAX_SPAWNS_PER_FRAME := 28
 const MAX_RINGS := 12
-const MAX_DECALS := 64
+const MAX_DECALS := 112
 const MAX_FIRES := 48              # full-detail fire handles; beyond this they are flames-only
 const MAX_FIRE_HANDLES := 160      # absolute cap (attach_fire returns null beyond it)
 const MAX_GROUND_FIRES := 24
@@ -226,6 +229,8 @@ var _motes: CPUParticles3D = null
 
 var _stats := {spawned = 0, culled = 0, throttled = 0, rings = 0, decals = 0}
 var _showcase: Node = null
+var callouts: Node3D = null
+var _callout_last: Dictionary = {}   # "kind:cellx:cellz" -> time
 
 
 func _ready() -> void:
@@ -235,6 +240,9 @@ func _ready() -> void:
 	_build_decals()
 	_build_lights()
 	_build_atmosphere()
+	callouts = CalloutScript.new()
+	callouts.name = "Callouts"
+	add_child(callouts)
 	_connect_events()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--vfx-showcase"):
@@ -370,7 +378,13 @@ func ring(pos: Vector3, color: Color, radius: float, duration: float = 0.8) -> v
 	_start_ring(pos, color, radius, duration, false)
 
 
-## Fading ground decal. kind: &"scorch" | &"crater" | &"trample".
+## Rising billboard word in the world (battle callouts). Hidden by the fog of war like any effect.
+func callout(pos: Vector3, text: String, color: Color = Color.WHITE, size: float = 1.0) -> void:
+	if _allowed(pos, false):
+		callouts.say(_ground(pos), text, color, size)
+
+
+## Fading ground decal. kind: &"scorch" | &"crater" | &"trample" | &"blood".
 func add_decal(kind: StringName, pos: Vector3, radius: float, life: float = 40.0) -> void:
 	var k := 0.0
 	var col := Color(0.07, 0.06, 0.05, 0.85)
@@ -383,6 +397,9 @@ func add_decal(kind: StringName, pos: Vector3, radius: float, life: float = 40.0
 		&"trample":
 			k = 2.0
 			col = Color(0.36, 0.29, 0.19, 0.85)
+		&"blood":
+			k = 0.0
+			col = Color(0.36, 0.035, 0.03, 0.8)
 		_:
 			return
 	if not _allowed(pos, false):
@@ -1063,6 +1080,45 @@ func _connect_events() -> void:
 	Events.fire_extinguished.connect(_on_fire_extinguished)
 	Events.alert.connect(_on_alert)
 	Events.match_ended.connect(_on_match_ended)
+	Events.combat_callout.connect(_on_combat_callout)
+	Events.squad_routed.connect(_on_squad_routed)
+	Events.squad_charged.connect(_on_squad_charged)
+
+
+func _on_combat_callout(pos: Vector3, kind: StringName, team: int) -> void:
+	# one word per moment: the same call from the same patch of ground is not repeated at once
+	var key := "%s:%d:%d" % [kind, int(pos.x / 8.0), int(pos.z / 8.0)]
+	if _time - float(_callout_last.get(key, -100.0)) < 2.5:
+		return
+	if not _allowed(pos, false):
+		return
+	if _callout_last.size() > 200:
+		_callout_last.clear()
+	_callout_last[key] = _time
+	callouts.say_kind(_ground(pos), kind, team)
+	match kind:
+		&"flanked", &"rear":
+			ring(pos, Color(1.0, 0.3, 0.2), 5.0, 0.7)
+		&"spears_hold":
+			spawn(&"sparks", pos + Vector3(0, 1.2, 0), 1.4)
+
+
+func _on_squad_routed(squad) -> void:
+	if not _node_ok(squad):
+		return
+	var pos: Vector3 = squad.get_center()
+	spawn(&"dust_ring", pos, 1.3)
+	spawn(&"dust_big", pos, 0.7)
+	ring(pos, Color(0.95, 0.95, 0.9), _entity_radius(squad) + 2.0, 0.9)
+
+
+func _on_squad_charged(squad, _target) -> void:
+	if not _node_ok(squad):
+		return
+	var pos: Vector3 = squad.get_center()
+	var back: Vector3 = -squad.get_facing() if squad.has_method("get_facing") else Vector3.ZERO
+	spawn(&"dust_big", pos + back * 2.0, 0.8)
+	spawn(&"dust_ring", pos, 1.1)
 
 
 func _on_melee_hit(pos: Vector3, weapon: StringName, blocked: bool) -> void:
@@ -1114,6 +1170,10 @@ func _on_charge_impact(pos: Vector3, strength: float) -> void:
 func _on_soldier_killed(_squad, pos: Vector3, _killer) -> void:
 	if _area_ok(pos, 2, 0.3):
 		spawn(&"dust", pos, 0.8)
+		spawn(&"blood", pos + Vector3(0.0, 0.8, 0.0), 1.3)
+	# the ground remembers where men fell
+	if _area_ok(pos, 3, 4.0):
+		add_decal(&"blood", pos, randf_range(0.8, 1.3), 50.0)
 
 
 func _on_squad_rallied(squad) -> void:

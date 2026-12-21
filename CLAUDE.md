@@ -16,7 +16,7 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --fixed-fps 30 --resolution 1280x7
     -- --autostart --frames=90 --screenshot=/abs/path.png   # rendered screenshot
 ```
 Screenshot/debug flags (after `--`): `--warp` (fast-forward: draw nothing until the last 10
-frames; pair with `--resolution 320x180` and `--shot-size=1600x900`), `--focus=battle|home|enemy|army`,
+frames; pair with `--resolution 320x180` and `--shot-size=1600x900`), `--focus=battle|home|enemy|army|holding|shrine`,
 `--zoom=N`, `--pad` (DualSense glyphs), `--nofog`, `--report=N` (state summary every N frames).
 `--safe-gfx` turns off post-processing, shadows and MSAA (driver troubleshooting).
 The default renderer is Compatibility (OpenGL): Forward+ on Vulkan rendered garbage on a real
@@ -36,7 +36,7 @@ noise under xvfb is not).
 | `src/world/` | `World`: terrain, grid + pathfinding, cover, trees, fog of war |
 | `src/units/` | `UnitManager`, `Squad`, soldiers, formations, combat, morale, projectiles |
 | `src/economy/` | `Economy`, `Building`, `ResourceNode`, construction, production, workers, supply, fire, trade |
-| `src/ai/`, `src/modes/` | `AICommander`, `SkirmishRules` |
+| `src/ai/`, `src/modes/` | `AICommander`, `SkirmishRules`, `MatchDirector` (holdings, brigands, edicts, match events, domination), `ControlPoint` |
 | `src/input/` | `InputHub` autoload (devices, glyphs, settings, rumble), `PlayerController` (camera, cursor, selection, commands, placement, radials) |
 | `src/ui/` | `HUD`, main menu, pause/settings/end screens |
 | `src/audio/`, `src/vfx/` | `Audio` autoload, `VFXManager` |
@@ -47,7 +47,10 @@ noise under xvfb is not).
 - Scenes are built **in code**. No hand-written `.tscn` beyond one-node roots. No imported
   art/audio: meshes are procedural (primitive/ArrayMesh/MultiMesh), sounds are synthesized.
 - World: XZ ground plane, +Y up, map spans `[0, map_size]`; grid cell = `World.CELL` (2 m).
-- Teams are ints (`0` = human by default). `Game.team(id)` → `TeamState`.
+- Teams are ints (`0` = human by default). `Game.team(id)` → `TeamState`. Brigands are
+  `Game.BANDIT_TEAM` (8): hostile to every house, not in `Game.teams`, `Game.team(8)` is null.
+- Skirmish extras live in `Game.rules.director` (null in siege, sandbox, or `holdings = false`):
+  control points via `get_points()`; banners via `Events.announcement`.
 - Cross-system calls go through `Game.world / units / economy / player / vfx` using the public
   methods documented at the top of each class, or through `Events` signals. Reference other
   systems' objects **duck-typed** (untyped vars); don't reach into their `_private` members.

@@ -786,7 +786,7 @@ func _start_wagon() -> bool:
 		return false
 	wagon.order(&"move", {pos = dest})
 	var escort = _spawn_bandits(&"levy_spearmen", from + Vector3(3, 0, 3), 8)
-	_event = {id = &"wagon", title = "Brigand pay wagon", text = "Destroy the wagon to seize its chest",
+	_event = {id = &"wagon", title = "Brigand pay wagon", text = "Destroy the brigand pay wagon",
 		pos = from, dest = dest, wagon = wagon, escort = escort, ends_at = time + WAGON_TIME}
 	if escort != null:
 		# The escort settles at the destination holding once the wagon is gone.
@@ -861,7 +861,8 @@ func _start_raid() -> bool:
 		return false
 	var pos: Vector3 = player_target.get_center() if player_target != null else Vector3.ZERO
 	_event = {id = &"raid", title = "Brigand raid", pos = pos, ends_at = time + 60.0,
-		text = ("Defend the %s" % player_target.get_display_name()) if player_target != null else "Brigands are on the move"}
+		text = ("Brigands march on your %s" % player_target.get_display_name()) if player_target != null
+				else "Brigands are raiding the houses"}
 	if player_target != null:
 		_announce(Game.player_team, "Brigand raid", "A warband is marching on your %s. Hold it or lose its income." %
 				player_target.get_display_name(), &"warn", pos)
@@ -877,7 +878,7 @@ func _start_mercenaries() -> bool:
 	for c in cps:
 		if c.kind == &"shrine":
 			p = c
-	_event = {id = &"mercenaries", title = "Free company", text = "Hold the %s when the hourglass runs out" % p.get_display_name(),
+	_event = {id = &"mercenaries", title = "Free company", text = "Hold the %s to hire the free company" % p.get_display_name(),
 		pos = p.get_center(), point = p, ends_at = time + MERC_TIME}
 	_announce(-1, "Free company for hire", "Sellswords will join whoever holds the %s in %s." % [p.get_display_name(),
 			UITheme.format_time(MERC_TIME)], &"event", p.get_center())
@@ -910,7 +911,7 @@ func _start_fair() -> bool:
 	if owned == 0:
 		return false
 	income_mult = 2.0
-	_event = {id = &"fair", title = "Market fair", text = "Every holding pays double", pos = Vector3.ZERO,
+	_event = {id = &"fair", title = "Market fair", text = "Market fair: holdings pay double", pos = Vector3.ZERO,
 		ends_at = time + FAIR_TIME}
 	_announce(-1, "Market fair", "Merchants crowd the roads: every holding pays double for %s." %
 			UITheme.format_time(FAIR_TIME), &"event")

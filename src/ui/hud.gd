@@ -149,13 +149,13 @@ func _build() -> void:
 	objectives.offset_top = TopBar.HEIGHT + 14
 	objectives.offset_bottom = TopBar.HEIGHT + 14 + 320
 
-	# Below the placement panel's slot so the two never overlap.
+	# Top centre; drops below the placement panel while that is showing (see _process).
 	banner = Banner.new()
 	root.add_child(banner)
 	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	banner.offset_left = -Banner.WIDTH * 0.5
 	banner.offset_right = Banner.WIDTH * 0.5
-	banner.offset_top = TopBar.HEIGHT + 14 + Placement.HEIGHT + 10
+	banner.offset_top = TopBar.HEIGHT + 12
 	banner.offset_bottom = banner.offset_top + Banner.HEIGHT
 
 	radial = Radial.new()
@@ -199,6 +199,12 @@ func _process(_delta: float) -> void:
 	banner.visible = not wheel and not is_modal_open()
 	holdings.visible = not wheel and not is_modal_open()
 	objectives.visible = not is_modal_open()
+	var top := TopBar.HEIGHT + 12 + (Placement.HEIGHT + 12 if placement.visible else 0.0)
+	if banner.offset_top != top:
+		banner.offset_top = top
+		banner.offset_bottom = top + Banner.HEIGHT
+	# World labels never sit under the banner.
+	holdings.avoid = banner.get_global_rect() if banner.visible and banner.is_showing() else Rect2()
 
 
 func _player_mode() -> StringName:

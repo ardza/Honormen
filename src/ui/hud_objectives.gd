@@ -185,8 +185,7 @@ func _draw() -> void:
 		GameIcon.paint(self, &"clock", Rect2(x, y - 1, 20, 20), UITheme.INFO)
 		var tl := UITheme.format_time(float(_event.get("time_left", 0.0)))
 		var tw := UITheme.text_size(tl, UITheme.FS_TINY).x
-		UITheme.text(self, Vector2(x + 28, y), UITheme.fit("%s: %s" % [_event.get("title", ""), _event.get("text", "")],
-			inner - 36 - tw, UITheme.FS_TINY), UITheme.FS_TINY, UITheme.INFO)
+		UITheme.text(self, Vector2(x + 28, y), UITheme.fit(String(_event.get("text", "")), inner - 36 - tw, UITheme.FS_TINY), UITheme.FS_TINY, UITheme.INFO)
 		UITheme.text(self, Vector2(WIDTH - PAD - tw, y), tl, UITheme.FS_TINY, UITheme.PARCHMENT_DIM)
 	elif _next_event >= 0.0:
 		GameIcon.paint(self, &"clock", Rect2(x, y - 1, 20, 20), UITheme.PARCHMENT_DARK)

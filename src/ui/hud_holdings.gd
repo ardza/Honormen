@@ -4,6 +4,7 @@ extends Control
 ## projection of MatchDirector state; draws nothing without a camera (headless).
 
 var player = null
+var avoid: Rect2 = Rect2()       # screen rect the labels must not cover (the banner)
 
 var _labels: Array = []          # [{pos: Vector2, name, income, team, banner, progress, contested}]
 
@@ -26,6 +27,8 @@ func _process(_delta: float) -> void:
 	if d != null and cam != null and not Game.headless:
 		var view := Rect2(Vector2.ZERO, size).grow(-40.0)
 		for p in d.get_points():
+			if not p.is_known_to_player():
+				continue
 			var world_pos: Vector3 = p.get_center() + Vector3(0, 9.5, 0)
 			if cam.is_position_behind(world_pos):
 				continue
@@ -48,6 +51,8 @@ func _draw() -> void:
 		var w := maxf(190.0, maxf(UITheme.text_size(title, UITheme.FS_SMALL, true).x,
 				UITheme.text_size(l.income, UITheme.FS_TINY).x) + 28.0)
 		var r := Rect2(l.pos.x - w * 0.5, l.pos.y - 78.0, w, 78.0)
+		if avoid.size.x > 0.0 and avoid.intersects(Rect2(r.position + global_position, r.size)):
+			continue
 		UITheme.named_box(&"plate").draw(get_canvas_item(), r)
 		draw_rect(Rect2(r.position, Vector2(5, r.size.y)), col)
 		UITheme.text(self, Vector2(r.position.x, r.position.y + 3), title, UITheme.FS_SMALL, col, HORIZONTAL_ALIGNMENT_CENTER, w, true)

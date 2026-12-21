@@ -16,6 +16,7 @@ extends Node3D
 ##   progress (0..1 banner height), capturing_team, contested
 ##   get_income() -> {resource: per second}, get_income_text() -> "+1.5 food  +0.5 gold"
 ##   get_capture_pos() -> walkable spot beside the buildings
+##   is_known_to_player() -> explored by the player's house (the model hides until then)
 ##   set_owner_team(team)   scripted hand-over (tests, events)
 
 const Models := preload("res://src/economy/models.gd")
@@ -58,6 +59,7 @@ var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 var _shown_team := -99
 var _wave := 0.0
+var _fog_t := 0.0
 
 
 func setup(p_kind: StringName, pos: Vector3, p_index: int = 0, p_home_of: int = -1) -> void:
@@ -122,6 +124,13 @@ func get_income_text() -> String:
 	for r in inc:
 		parts.append("+%s %s" % [String.num(float(inc[r]) * 60.0, 0), String(Defs.RESOURCE_NAMES.get(r, r)).to_lower()])
 	return "  ".join(parts) + " /min"
+
+
+## False while the holding still lies in ground the player's house has never seen.
+func is_known_to_player() -> bool:
+	if Game.world == null or not Game.config.get("fog", true):
+		return true
+	return Game.world.is_explored(Game.player_team, global_position)
 
 
 func get_capture_pos() -> Vector3:
@@ -272,20 +281,37 @@ func _build_visual() -> void:
 	_flag.material_override = _flag_mat
 	_flag.position = Vector3(1.6, POLE_H - 1.0, 0.0)
 	pole_root.add_child(_flag)
-	# Ground ring marking the capture radius.
+	# Ground ring marking the capture radius: a strip that follows the terrain.
 	_ring = MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = CAPTURE_RADIUS - 0.35
-	tm.outer_radius = CAPTURE_RADIUS
-	tm.rings = 48
-	tm.ring_segments = 4
-	_ring.mesh = tm
-	_ring.scale = Vector3(1.0, 0.25, 1.0)
-	_ring.position.y = 0.25
+	_ring.mesh = _ring_mesh()
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring_mat = Mats.ring(Color(1, 1, 1, 0.5))
 	_ring.material_override = _ring_mat
 	add_child(_ring)
+
+
+func _ring_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 64
+	var prev_in := Vector3.ZERO
+	var prev_out := Vector3.ZERO
+	for i in segs + 1:
+		var a := TAU * float(i) / float(segs)
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var p_in := dir * (CAPTURE_RADIUS - 0.45)
+		var p_out := dir * CAPTURE_RADIUS
+		if Game.world != null:
+			p_in.y = Game.world.get_height(global_position.x + p_in.x, global_position.z + p_in.z) - global_position.y
+			p_out.y = Game.world.get_height(global_position.x + p_out.x, global_position.z + p_out.z) - global_position.y
+		p_in.y += 0.18
+		p_out.y += 0.18
+		if i > 0:
+			for v in [prev_in, prev_out, p_out, prev_in, p_out, p_in]:
+				st.add_vertex(v)
+		prev_in = p_in
+		prev_out = p_out
+	return st.commit()
 
 
 ## Colour the banner flies: the owner's, or the claimant's while it is being raised.
@@ -313,5 +339,10 @@ func _refresh_visual() -> void:
 func _process(delta: float) -> void:
 	if _flag == null or Game.headless:
 		return
+	# Stay out of sight until the player's house has been there (fog of war).
+	_fog_t -= delta
+	if _fog_t <= 0.0:
+		_fog_t = 0.5
+		visible = is_known_to_player()
 	_wave += delta
 	_flag.rotation.y = sin(_wave * 1.7 + float(index)) * 0.18

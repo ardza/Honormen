@@ -4,6 +4,12 @@ extends Control
 
 const PAGES := [
 	{title = "Controls", art = &"controls", points = []},
+	{title = "Holdings & Edicts", art = &"holdings", points = [
+		"Villages, mills, mines and shrines pay whoever flies a banner there. Stand soldiers in the ring to raise yours.",
+		"The ones between the houses start in the hands of brigands. Clear the camp: every brigand squad carries gold.",
+		"Hold most of the holdings for two minutes and the land is yours: a second road to victory.",
+		"Edicts on the left of the screen pay real rewards. Banners announce wagons to rob, raids and sellswords for hire.",
+	]},
 	{title = "Squads & Morale", art = &"morale", points = [
 		"You command squads, not single men. Each soldier fights, tires and falls on his own.",
 		"Morale drops from losses, flank attacks, fire and fleeing friends nearby.",
@@ -93,6 +99,28 @@ func _draw_art(id: StringName, r: Rect2) -> void:
 	var own := UITheme.team_color_light(0)
 	var foe := UITheme.team_color_light(1)
 	match id:
+		&"holdings":
+			# Three pennons: ours, unclaimed, theirs; a ring with our men raising the middle one.
+			var xs := [r.position.x + 110, c.x, r.end.x - 110]
+			var cols := [own, UITheme.PARCHMENT_DIM, foe]
+			var labels := ["Yours", "Unclaimed", "Theirs"]
+			for i in 3:
+				var base := Vector2(xs[i], c.y - 20)
+				var lift := 0.0 if i != 1 else 34.0 * (0.5 + 0.5 * sin(t * 1.5))
+				draw_line(base, base + Vector2(0, -120), UITheme.PARCHMENT_DARK, 4.0)
+				var top := base + Vector2(0, -120 + (60.0 - lift if i == 1 else 0.0))
+				draw_colored_polygon(PackedVector2Array([top, top + Vector2(62, 18), top + Vector2(0, 36)]),
+					own if i == 1 else cols[i])
+				UITheme.text(self, Vector2(xs[i] - 80, c.y - 8), labels[i], UITheme.FS_SMALL, cols[i], HORIZONTAL_ALIGNMENT_CENTER, 160, true)
+			draw_arc(Vector2(c.x, c.y + 110), 86, 0, TAU, 48, Color(own, 0.8), 3.0, true)
+			_men(Vector2(c.x, c.y + 110), 6, 2, own)
+			GameIcon.paint(self, &"gold", Rect2(r.position.x + 70, c.y + 80, 44, 44), Defs.RESOURCE_COLORS[&"gold"])
+			GameIcon.paint(self, &"food", Rect2(r.position.x + 122, c.y + 80, 44, 44), Defs.RESOURCE_COLORS[&"food"])
+			UITheme.text(self, Vector2(r.position.x + 30, c.y + 132), "Income", UITheme.FS_SMALL, UITheme.GOLD,
+				HORIZONTAL_ALIGNMENT_CENTER, 180)
+			GameIcon.paint(self, &"star", Rect2(r.end.x - 142, c.y + 80, 44, 44), UITheme.GOLD_BRIGHT)
+			UITheme.text(self, Vector2(r.end.x - 210, c.y + 132), "Edicts", UITheme.FS_SMALL, UITheme.GOLD,
+				HORIZONTAL_ALIGNMENT_CENTER, 180)
 		&"morale":
 			_plate(Vector2(r.position.x + 90, c.y - 60), &"sword", 0, 0.9, 0.85, UITheme.good(), "Steady")
 			_plate(Vector2(c.x, c.y - 60), &"spear", 0, 0.55, 0.3, UITheme.caution(), "Wavering")

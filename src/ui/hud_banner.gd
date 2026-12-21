@@ -8,7 +8,7 @@ extends Control
 ## Events.alert with that position, which is what the PlayerController jumps to.
 
 const WIDTH := 760.0
-const HEIGHT := 92.0
+const HEIGHT := 108.0
 const LIFE := 6.5
 const MAX_QUEUE := 3
 const REPEAT_GUARD := 20.0
@@ -142,7 +142,7 @@ func _draw() -> void:
 		var s: String = lines[i]
 		if i == 1 and lines.size() > 2:
 			s = UITheme.fit(s + " …", tw, UITheme.FS_TINY)
-		UITheme.text(self, Vector2(tx, r.position.y + 44 + i * lh), s, UITheme.FS_TINY, Color(UITheme.PARCHMENT, a))
+		UITheme.text(self, Vector2(tx, r.position.y + 46 + i * lh), s, UITheme.FS_TINY, Color(UITheme.PARCHMENT, a))
 	if gw > 0.0:
 		var gc := Vector2(r.end.x - 18 - gw * 0.5, r.position.y + HEIGHT * 0.5 + 3)
 		GlyphIcon.paint(self, jump, gc, 38, false, false, a)

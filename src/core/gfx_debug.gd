@@ -2,11 +2,12 @@ extends CanvasLayer
 ## Graphics test panel (F1). Lets a player switch individual rendering features off while the
 ## game runs, to find which one a GPU driver mishandles. Works while paused.
 
-const BUILD := "build 3"
+const BUILD := "build 4"
 const ITEMS := [
 	[KEY_F2, "Glow"], [KEY_F3, "Ambient occlusion"], [KEY_F4, "Colour grading"],
 	[KEY_F5, "Shadows"], [KEY_F6, "Distance haze"], [KEY_F7, "Anti-aliasing"],
 	[KEY_F8, "Filmic tone mapping"], [KEY_F9, "Sky and environment"], [KEY_F10, "Lighting"],
+	[KEY_F11, "Fog-of-war shading"],
 ]
 
 var _off := {}
@@ -60,6 +61,8 @@ func apply() -> void:
 	var vp := get_viewport()
 	vp.msaa_3d = Viewport.MSAA_DISABLED if _is_off("Anti-aliasing") else Viewport.MSAA_2X
 	vp.debug_draw = Viewport.DEBUG_DRAW_UNSHADED if _is_off("Lighting") else Viewport.DEBUG_DRAW_DISABLED
+	if Game.world != null and is_instance_valid(Game.world) and Game.world.has_method("set_fog_shading"):
+		Game.world.set_fog_shading(not _is_off("Fog-of-war shading"))
 	for n in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
 		n.shadow_enabled = not _is_off("Shadows")
 	for n in get_tree().root.find_children("*", "WorldEnvironment", true, false):

@@ -93,6 +93,15 @@ func scorch_cell(idx: int) -> void:
 	if renderer != null:
 		renderer.scorch_cell(idx)
 
+## Debug: `false` draws the world fully lit while the fog simulation keeps running.
+func set_fog_shading(on: bool) -> void:
+	if renderer == null or fog == null:
+		return
+	if on:
+		renderer.set_fog_textures(fog.tex_prev, fog.tex_curr)
+	else:
+		renderer.set_fog_textures(null, null)
+
 func set_fog_blend(b: float) -> void:
 	if renderer != null:
 		renderer.set_fog_blend(b)

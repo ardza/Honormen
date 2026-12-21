@@ -4,3 +4,4 @@ export/
 build/
 *.translation
 .claude/worktrees/
+shots/

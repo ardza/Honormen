@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Graphics test panel (F1). Lets a player switch individual rendering features off while the
 ## game runs, to find which one a GPU driver mishandles. Works while paused.
 
-const BUILD := "build 4"
+const BUILD := "build 5"
 const ITEMS := [
 	[KEY_F2, "Glow"], [KEY_F3, "Ambient occlusion"], [KEY_F4, "Colour grading"],
 	[KEY_F5, "Shadows"], [KEY_F6, "Distance haze"], [KEY_F7, "Anti-aliasing"],

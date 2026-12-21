@@ -13,7 +13,7 @@ vec3 srgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 
 float fow_sample(vec2 p) {
 	vec2 uv = p / map_size;
-	return mix(textureLod(fog_a, uv, 0.0).r, textureLod(fog_b, uv, 0.0).r, fog_blend);
+	return clamp(mix(textureLod(fog_a, uv, 0.0).r, textureLod(fog_b, uv, 0.0).r, clamp(fog_blend, 0.0, 1.0)), 0.0, 1.0);
 }
 
 float fow_soft(vec2 p) {

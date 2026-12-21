@@ -47,7 +47,7 @@ func setup(world, config: Dictionary) -> void:
 	var white := PackedByteArray()
 	white.resize(_n * _n)
 	white.fill(255)
-	var img := Image.create_from_data(_n, _n, false, Image.FORMAT_R8, white)
+	var img := _image(white)
 	_white = ImageTexture.create_from_image(img)
 	tex_prev = ImageTexture.create_from_image(img)
 	tex_curr = ImageTexture.create_from_image(img)
@@ -59,7 +59,7 @@ func setup(world, config: Dictionary) -> void:
 			_team(t.id)
 		var tf := _team(render_team)
 		if tf != null:
-			_last_img = Image.create_from_data(_n, _n, false, Image.FORMAT_R8, tf.base)
+			_last_img = _image(tf.base)
 			tex_prev.update(_last_img)
 			tex_curr.update(_last_img)
 	else:
@@ -168,9 +168,9 @@ func _update_team(team: int, dt: float) -> void:
 		_stamp(vis, base2, int(p.x / 2.0), int(p.z / 2.0), _sight_of(s, p, false) / 2.0, 255, true)
 	tf.vis = vis
 	if tf.tex != null:
-		tf.tex.update(Image.create_from_data(_n, _n, false, Image.FORMAT_R8, vis))
+		tf.tex.update(_image(vis))
 	if team == render_team:
-		var img := Image.create_from_data(_n, _n, false, Image.FORMAT_R8, vis)
+		var img := _image(vis)
 		if _last_img != null:
 			tex_prev.update(_last_img)
 		tex_curr.update(img)
@@ -253,5 +253,12 @@ func get_texture(team: int) -> Texture2D:
 	if tf == null:
 		return _white
 	if tf.tex == null:
-		tf.tex = ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_R8, tf.vis))
+		tf.tex = ImageTexture.create_from_image(_image(tf.vis))
 	return tf.tex
+
+
+## Fog images are uploaded as RGBA8 (suspected, unconfirmed: single-channel uploads misdraw on some GPUs).
+func _image(bytes: PackedByteArray) -> Image:
+	var img := Image.create_from_data(_n, _n, false, Image.FORMAT_R8, bytes)
+	img.convert(Image.FORMAT_RGBA8)
+	return img

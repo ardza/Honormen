@@ -2,8 +2,9 @@ extends Control
 ## Shared map renderer for the minimap and the tactical map. North-up; world
 ## XZ [0, map_size] maps onto the control's rect. Layers: terrain texture (flat
 ## fallback), fog texture (shader), then markers drawn on one canvas:
-## resource sites, buildings, squads, supply radii (detailed), camera view
-## polygon, alert pings.
+## resource sites, holdings (control points: pennon in the owner's colour, always
+## shown: they are landmarks), buildings, squads, supply radii (detailed), the
+## running match event, camera view polygon, alert pings.
 
 const FOG_SHADER := "shader_type canvas_item;
 uniform float strength = 0.9;
@@ -28,6 +29,8 @@ var _squads: Array = []
 var _buildings: Array = []
 var _nodes: Array = []
 var _supply: Array = []
+var _points: Array = []
+var _event_pos: Vector3 = Vector3.ZERO
 
 
 func _init() -> void:
@@ -111,8 +114,13 @@ func _gather() -> void:
 	_buildings = []
 	_nodes = []
 	_supply = []
+	_points = []
+	_event_pos = Vector3.ZERO
 	if not Game.in_match:
 		return
+	if Game.rules != null and is_instance_valid(Game.rules) and Game.rules.get("director") != null:
+		_points = Game.rules.director.get_points()
+		_event_pos = Game.rules.director.get_event().get("pos", Vector3.ZERO)
 	var world = Game.world if (Game.world != null and is_instance_valid(Game.world)) else null
 	if world != null:
 		var tex = world.get_minimap_texture() if world.has_method("get_minimap_texture") else null
@@ -205,6 +213,27 @@ func _draw_markers() -> void:
 		if detailed and res != null:
 			GameIcon.paint(ci, res, Rect2(p + Vector2(7, -9), Vector2(18, 18)), col)
 
+	for cp in _points:
+		if not is_instance_valid(cp):
+			continue
+		var p := world_to_map(cp.get_center())
+		var banner: int = cp.get_banner_team()
+		var col := UITheme.team_color(banner).lightened(0.15) if banner >= 0 else UITheme.PARCHMENT
+		var k := 1.5 if detailed else 1.0
+		# Capture ring, then a pennon on a pole: reads as "flag", not as a building square.
+		ci.draw_arc(p, 8.0 * k, 0, TAU, 20, Color(0, 0, 0, 0.75), 3.5, true)
+		ci.draw_arc(p, 8.0 * k, 0, TAU, 20, Color(col, 0.55), 1.5, true)
+		if cp.team < 0 and cp.progress > 0.0:
+			ci.draw_arc(p, 8.0 * k, -PI * 0.5, -PI * 0.5 + TAU * clampf(cp.progress, 0.0, 1.0), 20, col, 3.0, true)
+		ci.draw_line(p + Vector2(-3, 6) * k, p + Vector2(-3, -7) * k, Color(0, 0, 0, 0.9), 3.0)
+		var pen := PackedVector2Array([p + Vector2(-3, -7) * k, p + Vector2(6, -3.5) * k, p + Vector2(-3, 0) * k])
+		ci.draw_colored_polygon(pen, col if cp.team >= 0 else Color(col, 0.55))
+		pen.append(pen[0])
+		ci.draw_polyline(pen, Color(0, 0, 0, 0.9), 1.0, true)
+		if detailed:
+			UITheme.text(ci, p + Vector2(12, -10), cp.get_display_name(), UITheme.FS_TINY, UITheme.PARCHMENT,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, true, 3)
+
 	for b in _buildings:
 		if not Game.is_valid_entity(b):
 			continue
@@ -239,6 +268,15 @@ func _draw_markers() -> void:
 			pts.append(pts[0])
 			ci.draw_polyline(pts, Color(0, 0, 0, 0.6), 4.0, true)
 			ci.draw_polyline(pts, Color(1, 1, 1, 0.92), 2.0, true)
+
+	if _event_pos != Vector3.ZERO:
+		# Running match event: pulsing gold diamond.
+		var ep := world_to_map(_event_pos)
+		var er := (7.0 if detailed else 5.0) + 1.5 * sin(Time.get_ticks_msec() * 0.008)
+		var dia := PackedVector2Array([ep + Vector2(0, -er), ep + Vector2(er, 0), ep + Vector2(0, er), ep + Vector2(-er, 0),
+			ep + Vector2(0, -er)])
+		ci.draw_polyline(dia, Color(0, 0, 0, 0.8), 4.0, true)
+		ci.draw_polyline(dia, UITheme.GOLD_BRIGHT, 2.0, true)
 
 	for pg in _pings:
 		var p := world_to_map(pg.pos)

@@ -330,6 +330,16 @@ func _tick_muster() -> void:
 	last_ratio = own / maxf(enemy, 1.0)
 	if bb.time < grace or bb.under_attack:
 		return
+	# The holdings detachment (ai_points.gd) counts towards the army: once the attack
+	# would be on with it, call it home and launch when it has marched in.
+	var points = ai.get("points")
+	if points != null and not (points.party as Array).is_empty() and not bb.siege_attacker:
+		var with_party: Array = main + points.party
+		if with_party.size() >= min_attack_size() \
+				and bb.strength_of(with_party) / maxf(enemy, 1.0) >= float(bb.profile.attack_ratio):
+			points.recall(120.0)
+			bb.note("holdings party called home for the attack")
+		return
 	if _near_count(main, bb.rally, 30.0) < int(ceil(main.size() * 0.7)):
 		return           # still gathering: never trickle in
 	var maxed: bool = bb.military.size() >= int(bb.profile.max_army) \
@@ -369,6 +379,14 @@ func _launch(own: float) -> void:
 			back.y = 0.0
 			bb.forward_depot_pos = bb.ground(staging_pos + back.normalized() * 22.0)
 	bb.note("attack #%d launched (%d squads, ratio %.2f)" % [attacks_launched, main.size(), last_ratio])
+	# Fair warning: scouts and smoke on the horizon. The target's player hears the war horns
+	# as the army leaves its camp, a march away from their walls.
+	if bb.enemy_team == Game.player_team and bb.ts != null and not bb.siege_attacker:
+		var first := attacks_launched == 1
+		Events.announcement.emit("War horns" if first else "They come again",
+				"%s is marching on your keep with %d squads. Make ready." % [bb.ts.name, main.size() + siege.size()],
+				&"warn", bb.enemy_home)
+		Events.alert.emit(&"info", "", bb.enemy_home)
 	_set_state(State.STAGE)
 
 

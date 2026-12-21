@@ -30,11 +30,11 @@ func _ready() -> void:
 
 static func alert_color(kind: StringName) -> Color:
 	match kind:
-		&"under_attack", &"supply_cart_lost", &"squad_routed":
+		&"under_attack", &"supply_cart_lost", &"squad_routed", &"holding_lost":
 			return UITheme.warn()
 		&"supply_low":
 			return UITheme.caution()
-		&"building_complete", &"unit_trained", &"research_done":
+		&"building_complete", &"unit_trained", &"research_done", &"holding_won":
 			return UITheme.good()
 	return UITheme.PARCHMENT
 

@@ -4,6 +4,10 @@ extends Node
 
 const TEAM_COLORS: Array[Color] = [Color("2f6fd0"), Color("c0392b"), Color("3a9a4a"), Color("d4a017")]
 const TEAM_NAMES: Array[String] = ["House Ardwyn", "House Varkoth", "House Elmere", "House Dunmoor"]
+## Team id of the brigands (camps, raids, pay wagons). Hostile to every house, never listed
+## in `teams`, has no TeamState: Game.team(BANDIT_TEAM) is null.
+const BANDIT_TEAM := 8
+const BANDIT_COLOR := Color("6b5a48")
 const START_RESOURCES := {
 	&"low": {food = 300, wood = 250, stone = 100, iron = 0, gold = 50},
 	&"standard": {food = 500, wood = 450, stone = 250, iron = 100, gold = 150},
@@ -49,6 +53,7 @@ func default_config() -> Dictionary:
 		difficulty = &"normal",        # &"easy" | &"normal" | &"hard"
 		fog = true,
 		sandbox = false,               # true: no starting bases, no AI commanders (tests)
+		holdings = true,               # skirmish: control points, brigand camps, edicts, match events
 		player_team = 0,
 		teams = [
 			{id = 0, is_ai = false},
@@ -106,6 +111,8 @@ func team(id: int) -> TeamState:
 
 func team_color(id: int) -> Color:
 	var t := team(id)
+	if t == null and id == BANDIT_TEAM:
+		return BANDIT_COLOR
 	return t.color if t else Color.GRAY
 
 

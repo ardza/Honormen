@@ -14,7 +14,8 @@ const PROFILES := {
 		worker_start = 6, worker_growth = 1.4, worker_cap = 16,   # target = start + growth * minutes
 		max_army = 14,               # military squads
 		max_sites = 2,               # concurrent construction sites
-		grace = 420.0,               # no offensive before this match time (s)
+		grace = 360.0,               # no offensive before this match time (s)
+		capture_party = 1, capture_start = 150.0, capture_growth = 420.0,   # holdings detachment (ai_points.gd)
 		min_attack = 5,              # squads in the main army before attacking
 		attack_ratio = 1.6,          # own strength / estimated enemy strength needed to launch
 		retreat_ratio = 0.65,        # retreat when local own/enemy strength drops below
@@ -39,8 +40,9 @@ const PROFILES := {
 		worker_start = 7, worker_growth = 2.2, worker_cap = 26,
 		max_army = 24,
 		max_sites = 2,
-		grace = 300.0,
-		min_attack = 6,
+		grace = 210.0,
+		capture_party = 2, capture_start = 25.0, capture_growth = 240.0,
+		min_attack = 5,
 		attack_ratio = 1.25,
 		retreat_ratio = 0.5,
 		regroup_time = 60.0,
@@ -64,8 +66,9 @@ const PROFILES := {
 		worker_start = 8, worker_growth = 3.0, worker_cap = 34,
 		max_army = 32,
 		max_sites = 3,
-		grace = 210.0,
-		min_attack = 7,
+		grace = 150.0,
+		capture_party = 3, capture_start = 12.0, capture_growth = 180.0,
+		min_attack = 6,
 		attack_ratio = 1.1,
 		retreat_ratio = 0.45,
 		regroup_time = 40.0,

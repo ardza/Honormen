@@ -28,6 +28,8 @@ const STYLES := {
 	&"not_enough": [&"coin", &"warn", 3.0],
 	&"cant_place": [&"demolish", &"warn", 3.0],
 	&"pop_cap": [&"pop", &"caution", 3.5],
+	&"holding_won": [&"flag", &"good", 6.0],
+	&"holding_lost": [&"flag", &"warn", 7.0],
 	&"info": [&"info", &"info", 5.0],
 }
 

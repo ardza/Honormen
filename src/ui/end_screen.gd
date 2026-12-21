@@ -5,7 +5,7 @@ extends Control
 
 const STAT_COLUMNS := [
 	["kills", "Kills"], ["losses", "Losses"], ["squads_trained", "Mustered"], ["gathered", "Gathered"],
-	["buildings_built", "Built"], ["buildings_lost", "Lost"], ["buildings_razed", "Razed"],
+	["buildings_built", "Built"], ["buildings_lost", "Lost"], ["buildings_razed", "Razed"], ["holdings_taken", "Holdings"],
 ]
 
 var player = null
@@ -18,6 +18,7 @@ var _anim := 0.0
 var _rows: Array = []        # [{team, name, values: Array[String], score: String, winner: bool}]
 var _has_scores := false
 var _time := 0.0
+var _summary := ""
 var _buttons: HBoxContainer
 var _again: UIButton
 var _menu: UIButton
@@ -97,6 +98,12 @@ func _collect() -> void:
 		if sc is Dictionary:
 			scores = sc
 	_has_scores = not scores.is_empty()
+	# One line on how the player did against the optional goals.
+	_summary = ""
+	var director = Game.rules.get("director") if Game.rules != null and is_instance_valid(Game.rules) else null
+	if director != null:
+		_summary = "Holdings at the end: %d of %d    Edicts fulfilled: %d" % [director.count_owned(Game.player_team),
+			director.get_points().size(), director.get_bounties_done(Game.player_team)]
 	for t in Game.teams:
 		var values: Array[String] = []
 		for col in STAT_COLUMNS:
@@ -165,7 +172,10 @@ func _draw() -> void:
 	if sub == "":
 		sub = "The field is yours." if _victory else "Your banner has fallen."
 	UITheme.text(self, Vector2(0, by + 214), sub, UITheme.FS_LARGE, Color(UITheme.PARCHMENT, sub_a), HORIZONTAL_ALIGNMENT_CENTER, w)
-	UITheme.text(self, Vector2(0, by + 256), "Battle lasted %s" % UITheme.format_time(_time), UITheme.FS_SMALL,
+	var lasted := "Battle lasted %s" % UITheme.format_time(_time)
+	if _summary != "":
+		lasted += "    " + _summary
+	UITheme.text(self, Vector2(0, by + 256), lasted, UITheme.FS_SMALL,
 		Color(UITheme.PARCHMENT_DIM, sub_a), HORIZONTAL_ALIGNMENT_CENTER, w)
 	UIDraw.filigree(self, Vector2(w * 0.5, by + 304), 620, Color(UITheme.GOLD, sub_a))
 
@@ -175,7 +185,7 @@ func _draw() -> void:
 		return
 	var cols := STAT_COLUMNS.size() + (1 if _has_scores else 0)
 	var name_w := 380.0
-	var col_w := 136.0
+	var col_w := 124.0
 	var tw := name_w + cols * col_w
 	var tx := (w - tw) * 0.5
 	var ty := by + 336.0

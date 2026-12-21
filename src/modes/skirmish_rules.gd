@@ -7,6 +7,9 @@ extends Node
 ##                A team is defeated when its keep is destroyed; the last team
 ##                standing wins. The human loses the moment their keep falls.
 ##                With config.sandbox = true nothing is spawned at all (tests).
+##                Unless config.holdings = false a MatchDirector (`director`) adds
+##                holdings to capture, brigands, edicts, timed events and a second
+##                way to win: domination (hold most holdings for two minutes).
 ##   &"siege"     "Hold the Keep". The defender (Game.player_team) starts in a
 ##                palisaded, garrisoned position with extra stores. Every other
 ##                team is an attacker with no economy: it owns a war camp (supply
@@ -24,6 +27,11 @@ extends Node
 ##   get_mode() -> StringName
 ##   get_wave_info() -> {index, next_in}   siege only ({} otherwise)
 ##   get_defender() -> int                 siege defender team, -1 in skirmish
+##   director                              MatchDirector or null (siege, sandbox, holdings off)
+##   declare_victory(team, reason)         ends the match for `team` (domination)
+##   get_report() -> String                holdings / timeline line for --report
+
+const DirectorScript := preload("res://src/modes/match_director.gd")
 
 const START_PEASANTS := 5
 const SIEGE_MINUTES := {&"easy": 12.0, &"normal": 15.0, &"hard": 18.0}
@@ -38,6 +46,7 @@ var mode: StringName = &"skirmish"
 var difficulty: StringName = &"normal"
 var defender: int = -1
 var wave_index: int = 0
+var director = null
 
 var _time: float = 0.0             # own clock: pauses with the tree
 var _time_limit: float = -1.0
@@ -62,6 +71,11 @@ func setup(config: Dictionary) -> void:
 		mode = &"skirmish"
 		for t in Game.teams:
 			_spawn_base(t, config.get("start_resources", &"standard") != &"low")
+		if config.get("holdings", true) and Game.units != null and Game.economy != null:
+			director = DirectorScript.new()
+			director.name = "Director"
+			add_child(director)
+			director.setup(self, config)
 	Events.building_destroyed.connect(_on_building_destroyed)
 
 
@@ -99,9 +113,18 @@ func get_objective_text() -> String:
 	for t in Game.teams:
 		if not t.defeated and t.id != Game.player_team:
 			alive += 1
-	if alive <= 1:
-		return "Destroy the enemy keep"
-	return "Destroy the enemy keeps (%d houses remain)" % alive
+	var text := "Destroy the enemy keep" if alive <= 1 else "Destroy the enemy keeps (%d houses remain)" % alive
+	if director != null and int(director.get_domination().need) > 0:
+		text += ", or hold %d of %d holdings" % [int(director.get_domination().need), director.get_points().size()]
+	return text
+
+
+func get_report() -> String:
+	return director.get_report() if director != null else ""
+
+
+func declare_victory(team_id: int, reason: String) -> void:
+	_finish(team_id, reason)
 
 
 ## Score breakdown per team for the end screen.
@@ -182,6 +205,9 @@ func _spawn_base(t: TeamState, with_archers: bool) -> void:
 	_spawn(&"levy_spearmen", t.id, pos + fwd * 13.0 - right * 5.0, {facing = fwd})
 	if with_archers:
 		_spawn(&"archers", t.id, pos + fwd * 11.0 + right * 6.0, {facing = fwd})
+		# A second spear levy: enough to march on the nearest holding in the first minute.
+		if mode == &"skirmish":
+			_spawn(&"levy_spearmen", t.id, pos + fwd * 16.0 + right * 14.0, {facing = fwd})
 
 
 # ------------------------------------------------------------------ siege --

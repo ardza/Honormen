@@ -8,7 +8,7 @@ extends Node
 ##   --frames=N           quit after N process frames (exit code 0)
 ##   --screenshot=PATH    save a PNG just before quitting (needs a display)
 ##   --warp               skip rendering until the last 10 frames (fast-forward for screenshots)
-##   --focus=battle|home|enemy|army   aim the camera before the screenshot
+##   --focus=battle|home|enemy|army|holding|shrine   aim the camera before the screenshot
 ##   --zoom=N             camera zoom (metres) for the screenshot
 ##   --report=N           print a state summary every N frames (and at the end)
 ##   --demo=build|orders  open a radial menu for the screenshot
@@ -158,6 +158,12 @@ func _aim_camera() -> void:
 			var k = Game.economy.get_keep(1)
 			if k:
 				pos = k.get_center()
+		"holding", "shrine":
+			var director = Game.rules.get("director") if Game.rules != null else null
+			if director != null:
+				for p in director.get_points():
+					if (_focus == "shrine" and p.kind == &"shrine") or (_focus == "holding" and p.home_of == Game.player_team):
+						pos = p.get_center()
 		"home":
 			var k = Game.economy.get_keep(Game.player_team)
 			if k:
@@ -183,5 +189,7 @@ func _print_report() -> void:
 			res.append(int(t.get_res(r)))
 		print("team %d pop %d/%d res %s buildings %d men %d squads %s techs %d stats %s" % [t.id, t.pop, t.pop_cap, str(res),
 			Game.economy.get_buildings(t.id).size(), men, str(counts), t.techs.size(), str(t.stats)])
+	if Game.rules != null and Game.rules.has_method("get_report") and Game.rules.get_report() != "":
+		print(Game.rules.get_report())
 	for ai in Game.ais:
 		print(ai.get_debug_state())

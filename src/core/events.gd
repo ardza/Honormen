@@ -24,6 +24,17 @@ signal resource_node_depleted(node)
 signal tree_felled(pos: Vector3)
 signal entity_attacked(victim, attacker)      # throttled by emitter (>=1s per victim)
 
+# --- holdings, edicts and match events (MatchDirector, src/modes/) ---------
+signal control_point_captured(point, old_team: int, new_team: int)   # new_team -1 = neutralised
+signal bounty_started(team: int, bounty: Dictionary)      # {id, title, desc, reward, goal, time_limit}
+signal bounty_completed(team: int, bounty: Dictionary)
+signal bounty_expired(team: int, bounty: Dictionary)
+signal match_event_started(event: Dictionary)             # {id, title, text, pos, ends_at}
+signal match_event_ended(event: Dictionary, outcome: StringName)
+signal domination_changed(team: int, seconds_left: float) # team -1 = nobody is dominating
+signal announcement(title: String, text: String, kind: StringName, pos: Vector3)
+#   Banner for match-shaping news. kinds: &"event" &"warn" &"good" &"edict". pos ZERO = nowhere to jump.
+
 # --- combat feedback (consumed by VFX / audio / rumble) -------------------
 signal projectile_fired(pos: Vector3, kind: StringName, team: int)
 signal projectile_impact(pos: Vector3, kind: StringName, hit: bool)

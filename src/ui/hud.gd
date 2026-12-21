@@ -12,7 +12,9 @@ extends CanvasLayer
 ##   is_modal_open()  — true while pause, tactical map or end screen own the input
 ## Widgets (duck-typed, each self-contained and driven by Events):
 ##   top_bar, selection, prompts, radial, minimap, tactical_map, alerts, overlays,
-##   nameplate, placement, pause_menu, end_screen
+##   nameplate, placement, pause_menu, end_screen,
+##   objectives (tracker: objective, holdings, edict, event), banner (announcements),
+##   holdings (world labels over control points)
 
 const TopBar := preload("res://src/ui/hud_top_bar.gd")
 const SelectionPanel := preload("res://src/ui/hud_selection.gd")
@@ -25,6 +27,9 @@ const Overlays := preload("res://src/ui/hud_overlays.gd")
 const Placement := preload("res://src/ui/hud_placement.gd")
 const PauseMenu := preload("res://src/ui/pause_menu.gd")
 const EndScreen := preload("res://src/ui/end_screen.gd")
+const Objectives := preload("res://src/ui/hud_objectives.gd")
+const Banner := preload("res://src/ui/hud_banner.gd")
+const Holdings := preload("res://src/ui/hud_holdings.gd")
 
 const MARGIN := 20.0
 const MINIMAP_SIZE := 300.0
@@ -43,6 +48,9 @@ var nameplate: Control
 var placement: Control
 var pause_menu: Control
 var end_screen: Control
+var objectives: Control
+var banner: Control
+var holdings: Control
 
 var _mode_prev: StringName = &"normal"
 var _mode_now: StringName = &"normal"
@@ -64,7 +72,7 @@ func setup(p_player) -> void:
 	player = p_player
 	_build()
 	for w in [top_bar, selection, radial, minimap, tactical_map, alerts, overlays, nameplate, placement,
-			pause_menu, end_screen]:
+			pause_menu, end_screen, objectives, banner, holdings]:
 		w.player = p_player
 
 
@@ -80,6 +88,8 @@ func _build() -> void:
 
 	overlays = Overlays.new()
 	_full(overlays)
+	holdings = Holdings.new()
+	_full(holdings)
 	nameplate = Nameplate.new()
 	root.add_child(nameplate)
 
@@ -131,6 +141,23 @@ func _build() -> void:
 	placement.offset_top = TopBar.HEIGHT + 14
 	placement.offset_bottom = TopBar.HEIGHT + 14 + Placement.HEIGHT
 
+	objectives = Objectives.new()
+	root.add_child(objectives)
+	objectives.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	objectives.offset_left = MARGIN
+	objectives.offset_right = MARGIN + Objectives.WIDTH
+	objectives.offset_top = TopBar.HEIGHT + 14
+	objectives.offset_bottom = TopBar.HEIGHT + 14 + 320
+
+	# Below the placement panel's slot so the two never overlap.
+	banner = Banner.new()
+	root.add_child(banner)
+	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	banner.offset_left = -Banner.WIDTH * 0.5
+	banner.offset_right = Banner.WIDTH * 0.5
+	banner.offset_top = TopBar.HEIGHT + 14 + Placement.HEIGHT + 10
+	banner.offset_bottom = banner.offset_top + Banner.HEIGHT
+
 	radial = Radial.new()
 	_full(radial)
 	tactical_map = TacticalMap.new()
@@ -165,6 +192,13 @@ func _process(_delta: float) -> void:
 	_mode_now = _player_mode()
 	# Context prompts would overlap full-screen UI.
 	prompts.visible = not is_modal_open()
+	# The orders / build wheel is drawn over the middle of the screen and its lower
+	# half used to sit on top of the selection panel: the wheel owns the screen while open.
+	var wheel := is_radial_visible()
+	selection.modulate.a = 0.0 if wheel else 1.0      # it manages its own `visible`
+	banner.visible = not wheel and not is_modal_open()
+	holdings.visible = not wheel and not is_modal_open()
+	objectives.visible = not is_modal_open()
 
 
 func _player_mode() -> StringName:

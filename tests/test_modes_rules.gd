@@ -40,7 +40,7 @@ func test_starting_bases_two_to_four_teams() -> void:
 			var sp: Vector3 = Game.world.map_data.start_positions[t.id]
 			check(keep.get_center().distance_to(sp) < 4.0, "keep at the start position")
 			check_eq(_count(t.id, &"peasant"), 5, "%d teams: team %d peasants" % [n, t.id])
-			check_eq(_count(t.id, &"levy_spearmen"), 1, "starting spearmen")
+			check_eq(_count(t.id, &"levy_spearmen"), 2, "starting spearmen")
 			check_eq(_count(t.id, &"archers"), 1, "starting archers on standard resources")
 			for s in Game.units.get_squads(t.id):
 				check(s.get_center().distance_to(sp) < 24.0, "units start near the keep")

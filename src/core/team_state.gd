@@ -16,7 +16,7 @@ var _mult: Dictionary = {}    # "scope.stat" -> float
 var _add: Dictionary = {}     # "scope.stat" -> float
 ## Lifetime statistics for the end-of-match screen. Any system may bump these.
 var stats: Dictionary = {kills = 0, losses = 0, gathered = 0.0, buildings_built = 0, buildings_lost = 0,
-	buildings_razed = 0, squads_trained = 0}
+	buildings_razed = 0, squads_trained = 0, holdings_taken = 0, edicts = 0}
 
 
 func get_res(kind: StringName) -> float:
@@ -75,6 +75,12 @@ func grant_tech(tech_id: StringName) -> void:
 		if e.has("add"):
 			_add[key] = _add.get(key, 0.0) + float(e["add"])
 	Events.tech_researched.emit(id, tech_id)
+
+
+## Temporary / scripted modifier (match events): multiplies the "<scope>.<stat>" entry.
+## Undo by applying the reciprocal.
+func apply_mult(key: String, mult: float) -> void:
+	_mult[key] = _mult.get(key, 1.0) * mult
 
 
 func get_mult(key: String) -> float:

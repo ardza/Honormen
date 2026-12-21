@@ -14,6 +14,7 @@ extends Node
 ##   Defence       (ai_defence.gd)     reaction to attacks on the base
 ##   Recon         (ai_recon.gd)       scouting and raiding
 ##   Supply        (ai_supply.gd)      carts and depots
+##   Points        (ai_points.gd)      detachment that captures / retakes holdings
 ##
 ## Managers run on staggered timers (never every frame; at most two per physics
 ## tick), scaled by the difficulty's `tick_scale`. Difficulty knobs live in
@@ -38,6 +39,7 @@ const MilitaryScript := preload("res://src/ai/ai_military.gd")
 const DefenceScript := preload("res://src/ai/ai_defence.gd")
 const ReconScript := preload("res://src/ai/ai_recon.gd")
 const SupplyScript := preload("res://src/ai/ai_supply.gd")
+const PointsScript := preload("res://src/ai/ai_points.gd")
 
 var team: int = 1
 var difficulty: StringName = &"normal"
@@ -51,6 +53,7 @@ var military = null
 var defence = null
 var recon = null
 var supply = null
+var points = null
 
 var _schedule: Array = []          # [{name, interval, next, fn}]
 var _inert: bool = false
@@ -74,6 +77,7 @@ func setup(p_team: int, p_difficulty: StringName) -> void:
 	defence = DefenceScript.new(self, bb)
 	recon = ReconScript.new(self, bb)
 	supply = SupplyScript.new(self, bb)
+	points = PointsScript.new(self, bb)
 	# Base intervals in seconds; offsets spread the work over different frames
 	# (and over different AI teams).
 	var k: float = float(profile.tick_scale)
@@ -86,6 +90,7 @@ func setup(p_team: int, p_difficulty: StringName) -> void:
 	_add_task("defence", 0.5 * k, 0.30 + phase, defence.tick)
 	_add_task("recon", 2.0 * k, 1.40 + phase, recon.tick)
 	_add_task("supply", 3.0 * k, 1.75 + phase, supply.tick)
+	_add_task("points", 2.0 * k, 0.95 + phase, points.tick)
 	Events.entity_attacked.connect(_on_entity_attacked)
 	Events.supply_cart_lost.connect(_on_supply_cart_lost)
 	Events.squad_routed.connect(_on_squad_routed)
@@ -123,7 +128,7 @@ func step(delta: float) -> void:
 		for r in trickle:
 			ts.add(r, float(trickle[r]))
 	bb.prune()
-	for arr: Array in [military.main, military.siege, military.guard, military.raiders, military.reserve, supply.depots]:
+	for arr: Array in [military.main, military.siege, military.guard, military.raiders, military.reserve, supply.depots, points.party]:
 		for i in range(arr.size() - 1, -1, -1):
 			if not Game.is_valid_entity(arr[i]):
 				arr.remove_at(i)
@@ -202,6 +207,8 @@ func get_debug_state() -> String:
 	lines.append("enemy: %s  seen %d squads / %d buildings%s%s" % [target.name if target else "-",
 			bb.enemy_seen.size(), bb.enemy_buildings.size(), "  UNDER ATTACK" if bb.under_attack else "",
 			"  NEEDS SIEGE" if bb.needs_siege else ""])
+	lines.append("holdings: %s  party %d  target %s" % [points.state, points.party.size(),
+			points.target.get_display_name() if points.target != null else "-"])
 	lines.append("supply: depots %d carts %d lowest %.0f%%  raid %s" % [supply.depots.size(), bb.carts.size(),
 			supply.lowest_stock * 100.0, recon.raid_state])
 	for n in bb.notes:

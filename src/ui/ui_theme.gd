@@ -79,6 +79,8 @@ static func team_color(team: int) -> Color:
 	if team < 0:
 		return PARCHMENT_DIM
 	var c: Color = Game.team_color(team)
+	if team == Game.BANDIT_TEAM:
+		return c
 	if Game.team(team) == null:
 		c = Game.TEAM_COLORS[team % Game.TEAM_COLORS.size()]
 	return c
@@ -95,6 +97,8 @@ static func team_name(team: int) -> String:
 		return t.name
 	if team < 0:
 		return "Neutral"
+	if team == Game.BANDIT_TEAM:
+		return "Brigands"
 	return Game.TEAM_NAMES[team % Game.TEAM_NAMES.size()]
 
 

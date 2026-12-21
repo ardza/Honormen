@@ -23,6 +23,13 @@ extends RefCounted
 ##   visual      mesh set used by the unit renderer; radius = body radius (m);
 ##   spacing     file spacing in formation (m); mass = charge/knockback weight (foot = 1)
 ##   aura_radius / aura_morale   morale aura of the lord
+##   charge_runup  metres a charge must cover for a full-strength impact (default 10 mounted, 4.5 on foot)
+##
+## How the numbers play out (see the constants at the top of src/units/squad.gd):
+##   spears braced / in spear wall throw a frontal cavalry charge back on the riders;
+##   cavalry rides down missile troops and anything it takes in the flank or rear;
+##   arrows shred unarmoured men but glance off shields from the front;
+##   armoured swords grind down levies; a rear charge breaks even them.
 
 const UNITS := {
 	&"peasant": {
@@ -64,7 +71,7 @@ const UNITS := {
 		trained_at = &"archery_range", hp = 42.0, armor = {slash = 0.05, pierce = 0.05, blunt = 0.0},
 		speed = 3.1, run_speed = 4.6, sight = 22.0,
 		melee = {damage = 5.0, type = &"slash", reach = 1.3, cooldown = 1.6},
-		ranged = {damage = 13.0, type = &"pierce", range = 38.0, min_range = 4.0, cooldown = 2.9,
+		ranged = {damage = 11.0, type = &"pierce", range = 38.0, min_range = 4.0, cooldown = 2.9,
 			ammo = 24, projectile = &"arrow", accuracy = 0.72},
 		morale = 50.0, charge = 1.0, bonus_vs = {},
 		formations = [&"line", &"loose", &"column"], abilities = [&"volley", &"fire_arrows"],
@@ -162,7 +169,7 @@ const ABILITIES := {
 		icon = &"fire", target = &"toggle", cooldown = 1.0, requires_tech = &"pitch_arrows"},
 	&"pavise": {name = "Plant Pavises", desc = "Deploy standing shields: heavy frontal cover, cannot move.",
 		icon = &"shield", target = &"toggle", cooldown = 4.0},
-	&"charge": {name = "Charge", desc = "Gallop into the enemy. Impact scales with speed and flank.", icon = &"lance",
+	&"charge": {name = "Charge", desc = "Gallop into the enemy. Needs a run-up; strike a flank or rear to break them.", icon = &"lance",
 		target = &"point", cooldown = 30.0},
 	&"rally": {name = "Rally", desc = "Routing squads nearby stand and fight again.", icon = &"banner",
 		target = &"none", cooldown = 60.0, radius = 26.0},

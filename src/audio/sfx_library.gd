@@ -35,6 +35,7 @@ const DEFS := {
 	&"alert_horn": {n = 2, pri = 10, cap = 1, gap = 1500, vol = -3.0, pv = 0.0},
 	&"march": {n = 3, pri = 1, cap = 2, gap = 500, vol = -12.0, pv = 0.06},
 	&"rout": {n = 2, pri = 6, cap = 2, gap = 700, vol = -4.0, pv = 0.05},
+	&"battle_cry": {n = 3, pri = 7, cap = 2, gap = 600, vol = -3.0, pv = 0.05},
 	# --- economy / world ---
 	&"chop": {n = 4, pri = 1, cap = 3, gap = 90, vol = -9.0, pv = 0.10},
 	&"tree_fall": {n = 2, pri = 5, cap = 2, gap = 300, vol = -3.0, pv = 0.06},
@@ -338,6 +339,18 @@ static func _sfx(id: StringName, v: int, rng: RandomNumberGenerator) -> PackedFl
 					clampf(beat + 0.05, 0.0, 1.05), rng.randf_range(0.3, 1.0))
 			_grains(b, 10, 0.0, 1.1, 3500.0, 6000.0, 0.004, 0.12, rng)   # mail and buckles
 			return S.shape_env(b, 0.05, 0.2)
+		&"battle_cry":
+			# a dozen throats rising together into a roar, over pounding feet
+			var b := S.silence(1.3)
+			for k in 9:
+				var f0 := rng.randf_range(120.0, 190.0)
+				S.add(b, _voice(rng.randf_range(0.55, 0.9), f0, f0 * rng.randf_range(1.25, 1.5), rng.randf_range(650.0, 780.0),
+					rng.randf_range(1050.0, 1250.0), rng, 0.45), rng.randf_range(0.0, 0.3), rng.randf_range(0.4, 0.8))
+			var t := 0.05
+			while t < 1.1:
+				S.add(b, _thud(0.1, rng.randf_range(110.0, 160.0), 70.0, 0.02, 600.0, 0.02, 1.2, rng), t, 0.5)
+				t += rng.randf_range(0.05, 0.11)
+			return S.drive(b, 1.4)
 		&"rout":
 			var b := S.silence(1.4)
 			for k in 7:

@@ -439,6 +439,8 @@ func _connect_events() -> void:
 	Events.soldier_killed.connect(_on_soldier_killed)
 	Events.squad_routed.connect(_on_squad_routed)
 	Events.squad_rallied.connect(_on_squad_rallied)
+	Events.squad_charged.connect(_on_squad_charged)
+	Events.squad_flanked.connect(_on_squad_flanked)
 	Events.squad_promoted.connect(_on_squad_promoted)
 	Events.ability_used.connect(_on_ability_used)
 	Events.building_placed.connect(_on_building_placed)
@@ -861,7 +863,40 @@ func _on_soldier_killed(squad, pos: Vector3, _killer) -> void:
 
 func _on_squad_routed(squad) -> void:
 	if _entity_node_ok(squad):
-		play(&"rout", squad.get_center())
+		var pos: Vector3 = squad.get_center()
+		play(&"rout", pos)
+		add_combat_intensity(0.1, pos)
+		# a break in the line is felt: sharper when it is the player's own
+		if squad.get("team") == Game.player_team:
+			_impact_feedback(pos, 0.2, 0.5, 0.25, 0.35)
+		else:
+			_impact_feedback(pos, 0.1, 0.25, 0.0, 0.2)
+
+
+## A charge begins: the roar of men on foot, horn and hooves for cavalry.
+func _on_squad_charged(squad, _target) -> void:
+	if not _entity_node_ok(squad):
+		return
+	var pos: Vector3 = squad.get_center()
+	var mounted: bool = squad.get("def") is Dictionary and squad.def.get("mounted", false)
+	if mounted:
+		play(&"hooves", pos, 2.0)
+		play(&"charge_horn", pos, -5.0)
+		_impact_feedback(pos, 0.0, 0.35, 0.15, 0.5)
+	else:
+		play(&"battle_cry", pos)
+	add_combat_intensity(0.06, pos)
+
+
+func _on_squad_flanked(squad, _attacker, side: int) -> void:
+	if not _entity_node_ok(squad):
+		return
+	var pos: Vector3 = squad.get_center()
+	play(&"charge_impact", pos, -4.0)
+	play(&"death_cry", pos, 2.0)
+	add_combat_intensity(0.1, pos)
+	var k := 1.0 if side >= 2 else 0.7
+	_impact_feedback(pos, 0.25 * k, 0.3 * k, 0.5 * k, 0.3)
 
 
 func _on_squad_rallied(squad) -> void:

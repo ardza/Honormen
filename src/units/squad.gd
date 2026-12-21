@@ -16,6 +16,19 @@ extends Node3D
 ##   ignite(intensity)             is_burning()            get_velocity()
 ##   get_range()                   get_order_queue()       get_soldier_states()
 ##   get_anchor()                  category (property)
+##   is_charging()                 get_charge_momentum()   is_flanked()
+##   is_exhausted()                get_height_advantage()  set_stamina(v)
+##
+## Battle rules worth knowing (the numbers live in the constants below):
+##   - Melee is fought by the men who can reach an enemy from their place in the
+##     line; the rest hold their rank and step up as men fall.
+##   - Flank hits do x1.5, rear hits x2.0, ignore shields, and the first one on a
+##     squad already pinned from the front is a heavy morale shock ("FLANKED!").
+##   - A charge needs a run-up: impact scales with the distance galloped.
+##   - Fighting and running tire men out; exhausted squads hit a third weaker.
+##   - Height gives missiles reach and bite and melee up to +/-30 %.
+##   - Broken squads drop out of the fight and outrun foot pursuit; they rally
+##     once clear, unless ridden down first.
 
 const Soldier := preload("res://src/units/soldier.gd")
 const Formations := preload("res://src/units/formations.gd")
@@ -27,6 +40,20 @@ const LEASH := 20.0             # defensive pursuit distance from post
 const HASH_INV := 1.0 / 3.0     # must match UnitManager.HASH_CELL
 const NAV_INV := 0.5            # 1 / World.CELL
 const UP := Vector3(0, 1.5, 0)
+const MELEE_PACE := 0.45        # global melee lethality (charge impacts are not slowed)
+const FOOT_CHARGE := 0.6        # impact damage of a charge on foot, relative to a mounted one
+const FLANK_MULT := 1.5
+const REAR_MULT := 2.0
+const FLANK_SHOCK := 14.0       # one-off morale shock when a pinned squad is first hit in the flank
+const REAR_SHOCK := 22.0
+const FLANK_COOLDOWN := 12.0
+const SLOT_LEASH := 2.5         # how far (m, plus reach) a man leaves his place in the line to duel
+const LOSS_SHOCK := 90.0        # morale lost per man killed = LOSS_SHOCK / squad size (escalating)
+const TIRED_AT := 0.4           # stamina below which blows weaken
+const TIRED_MELEE := 0.65       # melee damage multiplier at zero stamina
+const HIGH_GROUND_MELEE := 0.3
+const HIGH_GROUND_MISSILE := 0.3
+const ROUT_SPEED := 1.3
 
 var entity_kind: StringName = &"squad"
 var def_id: StringName
@@ -119,6 +146,14 @@ var _charge_t := 0.0
 var _charge_bonus := 1.0
 var _force_run_t := 0.0
 var _charge_emit_t := -10.0
+var _charge_run := 0.0            # metres run since the charge began (momentum)
+var _charge_need := 5.0           # run-up for a full-strength impact
+var _charge_call_t := -100.0
+var _in_melee := false            # missile squad caught in hand-to-hand: no shooting
+var _flank_t := 0.0               # > 0: recently taken in the flank / rear
+var _height_adv := 0.0
+var _exhausted := false
+var _hold_call_t := -100.0
 var _kite_t := 0.0
 var _kite_dest: Vector3
 var _missile_t := 0.0
@@ -222,6 +257,7 @@ func setup(p_def_id: StringName, p_team: int, pos: Vector3, opts: Dictionary = {
 	_siege_mult = def.get("siege_mult", 0.15)
 	_charge_mult = def.get("charge", 1.0)
 	_charge_dist = 30.0 if _mounted else 11.0
+	_charge_need = def.get("charge_runup", 10.0 if _mounted else 4.5)
 	_sight = def.get("sight", 16.0)
 	_setup_time = def.get("setup_time", 0.0)
 	_aura_r = def.get("aura_radius", 0.0)
@@ -454,6 +490,31 @@ func is_burning() -> bool:
 func is_braced() -> bool:
 	return _braced or (_form.brace and not _moving)
 
+## True while running in for (or just after) a charge.
+func is_charging() -> bool:
+	return _charge_t > 0.0
+
+## 0.3..1: how much of the run-up a charge has behind it (scales the impact).
+func get_charge_momentum() -> float:
+	return clampf(_charge_run / maxf(0.1, _charge_need), 0.3, 1.0)
+
+## True for a while after being hit in the flank or rear.
+func is_flanked() -> bool:
+	return _flank_t > 0.0
+
+## Sets stamina directly, 0..1 (forced marches, scripted scenarios, tests).
+func set_stamina(v: float) -> void:
+	_stamina = clampf(v, 0.0, 1.0)
+	_exhausted = _stamina < 0.12
+
+## True when the men are too tired to fight or run well.
+func is_exhausted() -> bool:
+	return _exhausted
+
+## -0.5..1 height advantage over the current missile target (0 when none).
+func get_height_advantage() -> float:
+	return _height_adv
+
 ## False when fog of war hides this squad from the human player.
 func is_visible_to_player() -> bool:
 	return _vis and _garrison == null
@@ -497,6 +558,16 @@ func hurt(s: Soldier, raw: float, dmg_type: StringName, attacker = null, hit_pos
 		dmg *= 1.2
 	s.hp -= dmg
 	_combat_t = 4.0
+	if hit_pos is Vector3 and dmg_type != &"fire" and _mass < 5.0:
+		# recoil from the blow; a killing blow throws the body back
+		var hx: float = s.pos.x - hit_pos.x
+		var hz: float = s.pos.z - hit_pos.z
+		var hl := sqrt(hx * hx + hz * hz)
+		if hl > 0.3:
+			var k := (3.2 if s.hp <= 0.0 else clampf(dmg / s.max_hp, 0.15, 1.0) * 2.4) / (hl * _mass)
+			s.vel.x += hx * k
+			s.vel.z += hz * k
+		s.flinch = 0.3
 	if dmg_type == &"fire":
 		_fire_t = 3.0
 		_fire_pos = hit_pos if hit_pos is Vector3 else s.pos
@@ -539,7 +610,7 @@ func _kill(s: Soldier, killer) -> void:
 	if soldiers.is_empty():
 		_die()
 		return
-	morale_shock(72.0 / _max_count * (1.0 + 0.3 * (_recent_losses - 1.0)))
+	morale_shock(LOSS_SHOCK / _max_count * (1.0 + 0.15 * (_recent_losses - 1.0)))
 
 
 func _on_kill(victim: Squad) -> void:
@@ -790,12 +861,14 @@ func _execute_ability(id: StringName, pos) -> void:
 			if _braced:
 				_halt()
 				_post = _anchor
+				_callout(&"spears_hold")
 		&"shield_wall":
 			if formation == &"shield_wall":
 				var back := _prev_formation if _prev_formation != &"shield_wall" else &"line"
 				set_formation(back)
 			else:
 				set_formation(&"shield_wall")
+				_callout(&"shield_wall")
 		&"fire_arrows":
 			_fire_arrows = not _fire_arrows
 			_rebuild_spec()
@@ -836,6 +909,7 @@ func _do_volley(p: Vector3, radius: float) -> void:
 	spec.accuracy = 1.0
 	_face_point(p)
 	_combat_t = 4.0
+	_callout(&"volley")
 	for s: Soldier in soldiers:
 		if _shots <= 0:
 			break
@@ -1065,6 +1139,8 @@ func _tick_timers(delta: float) -> void:
 		_inspire_t -= delta
 	if _charge_t > 0.0:
 		_charge_t -= delta
+	if _flank_t > 0.0:
+		_flank_t -= delta
 	if _force_run_t > 0.0:
 		_force_run_t -= delta
 		if _force_run_t <= 0.0:
@@ -1081,16 +1157,25 @@ func _tick_timers(delta: float) -> void:
 	# stamina
 	if _moving and _want_run:
 		_stamina = maxf(0.0, _stamina - delta * (0.03 if _mounted else 0.045))
+	elif _engaged_n > 0:
+		# hand-to-hand is hard work: a long melee wears a squad down
+		_stamina = maxf(0.0, _stamina - delta * 0.022 * (0.3 + 0.7 * minf(1.0, _engaged_n / float(soldiers.size()))))
 	else:
 		_stamina = minf(1.0, _stamina + delta * (0.05 if supply >= 0.3 else 0.025))
+	if _exhausted:
+		_exhausted = _stamina < 0.3
+	elif _stamina < 0.12:
+		_exhausted = true
+		if _combat_t > 0.0 and not is_routing:
+			_callout(&"exhausted")
 	# effective melee damage this tick
 	_melee_dmg = _melee_base * _form.melee
 	if _wavering:
 		_melee_dmg *= 0.85
 	if _inspire_t > 0.0:
 		_melee_dmg *= 1.2
-	if _stamina < 0.1:
-		_melee_dmg *= 0.9
+	if _stamina < TIRED_AT:
+		_melee_dmg *= lerpf(TIRED_MELEE, 1.0, _stamina / TIRED_AT)
 
 
 ## Twice a second: morale, supply attrition, burning, fog visibility, strength.
@@ -1173,11 +1258,17 @@ func _eval_morale(dt: float) -> void:
 	if _combat_t > 0.0:
 		var ratio := foe / maxf(own, 1.0)
 		if ratio > 1.4:
-			rate -= minf(ratio - 1.0, 2.5) * 1.6
+			# being outnumbered gnaws at the nerves, but it is losses and shocks that break a squad
+			rate -= minf(ratio - 1.0, 2.0) * 0.6
 		elif ratio < 0.7 and foe_near:
 			rate += 1.0
 		if Game.is_valid_entity(_cur_target) and _center.y - _cur_target.get_center().y > 1.5:
 			rate += 0.5
+		# a squad cut to pieces, or too spent to lift its arms, will not stand much longer
+		if _max_count > 1 and soldiers.size() < _max_count * 0.4:
+			rate -= 1.5
+		if _exhausted:
+			rate -= 1.2
 	elif not foe_near:
 		rate += 3.0
 	else:
@@ -1216,10 +1307,14 @@ func _start_rout() -> void:
 	for s: Soldier in soldiers:
 		s.target = null
 	Events.squad_routed.emit(self)
-	# panic spreads
+	_callout(&"routed")
+	# panic spreads; the enemy takes heart
 	for o: Squad in _mgr.squads:
-		if o != self and o._alive and o.team == team and not o.is_routing and _hdist(o._center, _center) < 24.0:
-			o.morale_shock(7.0)
+		if o != self and o._alive and not o.is_routing and _hdist(o._center, _center) < 24.0:
+			if o.team == team:
+				o.morale_shock(7.0)
+			elif o._combat_t > 0.0:
+				o.add_morale(8.0)
 
 
 func _rally() -> void:
@@ -1233,14 +1328,20 @@ func _rally() -> void:
 	_post = _anchor
 	_post_yaw = _yaw
 	_reform()
+	_stamina = maxf(_stamina, 0.35)
 	Events.squad_rallied.emit(self)
+	_callout(&"rallied")
 
 
 func _shatter() -> void:
 	var killer = _last_attacker if Game.is_valid_entity(_last_attacker) else null
+	_callout(&"wiped_out")
 	for i in range(soldiers.size() - 1, -1, -1):
 		if not _alive:
 			break
+		# the victors earn the experience of the men they ran down, as if they had cut each one down
+		if killer is Squad:
+			killer.add_xp(soldiers[i].hp)
 		_kill(soldiers[i], killer)
 
 
@@ -1263,9 +1364,11 @@ func _think_targets() -> void:
 				adv = _world.get_height_advantage(_center, tc)
 			else:
 				adv = clampf((_center.y - tc.y) / 12.0, -1.0, 1.0)
-			_range_bonus = 1.0 + clampf(adv, -0.5, 1.0) * 0.2
+			_height_adv = clampf(adv, -0.5, 1.0)
+			_range_bonus = 1.0 + _height_adv * 0.2
 		else:
 			_range_bonus = 1.0
+			_height_adv = 0.0
 	if not _auto or not (type == &"idle" or type == &"hold" or type == &"attack_move"):
 		return
 	if not _has_melee and not (_has_ranged and _shots > 0):
@@ -1346,7 +1449,12 @@ func _think_targets() -> void:
 
 func _brain(delta: float) -> void:
 	_allow_melee = _has_melee and not _buildings_only
-	_chase = not _form.tight and not _braced and not _pavise and stance != &"hold" and not (_has_ranged and _shots > 0)
+	# missile troops stand and shoot, until enough of them are caught in hand-to-hand:
+	# then the bows are useless and every man must fight
+	_in_melee = _has_ranged and _engaged_n >= maxi(2, int(soldiers.size() * 0.25))
+	_chase = not _form.tight and not _braced and not _pavise \
+		and (stance != &"hold" or _order.type == &"attack") \
+		and (_in_melee or not (_has_ranged and _shots > 0))
 	_was_firing = _firing
 	_firing = false
 	_fire_target = null
@@ -1594,7 +1702,9 @@ func _engage(tg, explicit: bool) -> void:
 		return
 	var contact := gap <= _half.y + _reach + 0.6
 	if contact or _engaged_n > 0:
-		if _engaged_n == 0 and can_move and gap > 0.3:
+		# press on until a fair share of the line has someone to fight
+		var want := maxi(1, mini(soldiers.size(), tg.get_soldier_count()) / 2)
+		if _engaged_n < want and can_move and gap > 0.3 and not _form.tight:
 			_chase_dest(tc)
 			if _charge_t > 0.0:
 				_want_run = true
@@ -1615,14 +1725,32 @@ func _engage(tg, explicit: bool) -> void:
 			if _charge_t <= 0.0:
 				_begin_charge()
 			_charge_t = 2.0
+		elif _missile_t > 0.0 and _stamina > 0.3:
+			_want_run = true          # close at the double under arrows
 	elif not _moving:
 		_want_yaw = atan2(-dx, -dz)
 
 
 func _begin_charge() -> void:
 	_charge_t = 2.0
+	_charge_run = 0.0
 	for s: Soldier in soldiers:
 		s.charged = false
+	# announce real charges (not every shuffle back into contact)
+	if (_mounted or _charge_mult >= 1.1) and _max_count > 1 and _mgr.time - _charge_call_t > 10.0:
+		var tg = _cur_target
+		if tg == null and _order.type == &"attack":
+			tg = _order.get("target")
+		if not Game.is_valid_entity(tg):
+			tg = null
+		if tg == null or tg.entity_kind != &"squad" or _hdist(_center, tg.get_center()) - tg.get_radius() > _charge_need * 0.8:
+			_charge_call_t = _mgr.time
+			Events.squad_charged.emit(self, tg)
+			_callout(&"charge")
+
+
+func _callout(kind: StringName) -> void:
+	Events.combat_callout.emit(_center, kind, team)
 
 
 func _immobile() -> bool:
@@ -1740,7 +1868,7 @@ func _move_anchor(delta: float) -> void:
 	if _stamina < 0.12:
 		sp *= 0.85
 	if is_routing:
-		sp *= 1.05
+		sp = maxf(sp, _run_speed * _speed_mult * 0.85) * ROUT_SPEED   # fear lends wings, tired or not
 	if _moving or _has_dest:
 		sp *= _world.get_speed_mult(_anchor)
 	_cur_speed = sp
@@ -1771,6 +1899,8 @@ func _move_anchor(delta: float) -> void:
 			_anchor.x += dx / d * step
 			_anchor.z += dz / d * step
 			_want_yaw = atan2(-dx, -dz)
+			if _charge_t > 0.0 and _want_run:
+				_charge_run += step
 		_anchor.y = _world.get_height(_anchor.x, _anchor.z)
 		_moving = true
 		if _trail.is_empty() or _hdist2(_trail[_trail.size() - 1], _anchor) > 4.0:
@@ -1882,11 +2012,21 @@ func _update_soldiers(delta: float, tick_no: int) -> void:
 	if not _moving:
 		form_sp = _walk_speed * _speed_mult * 1.15
 	var chase_sp := _walk_speed * _speed_mult * 1.35
-	if _charge_t > 0.0 or is_routing:
+	if is_routing:
 		chase_sp = maxf(chase_sp, _cur_speed * 1.15)
+	elif _charge_t > 0.0:
+		# the rear rows of a charge keep their speed after the front has struck home
+		chase_sp = maxf(chase_sp, maxf(_cur_speed, _run_speed * _speed_mult * 0.9) * 1.15)
 	var allow_melee := _allow_melee
 	var charging := _charge_t > 0.0
-	var fire_ok := _firing and _fire_target != null
+	# men hold their place in the line and fight what comes within a few paces of it;
+	# only a charge or a pursuit lets them run free
+	var leash := 10.0
+	if not charging and Game.is_valid_entity(_cur_target) and _cur_target.entity_kind == &"squad" \
+			and not _cur_target.is_routing:
+		leash = SLOT_LEASH + _reach + _half.y      # deep formations (wedge) feed their rear rows in
+	var leash2 := leash * leash
+	var fire_ok := _firing and _fire_target != null and not _in_melee
 	if fire_ok and not _was_firing:
 		# first volley goes off together
 		for s: Soldier in soldiers:
@@ -1909,6 +2049,8 @@ func _update_soldiers(delta: float, tick_no: int) -> void:
 			s.anim += delta * _anim_rate
 			if s.anim >= 1.0:
 				s.anim = 0.0
+		if s.flinch > 0.0:
+			s.flinch -= delta
 		if s.knock > 0.0:
 			s.knock -= delta
 			s.vel *= 0.86
@@ -1961,6 +2103,7 @@ func _update_soldiers(delta: float, tick_no: int) -> void:
 							st = Soldier.FIGHTING
 							acted = true
 							engaged += 1
+							t.duel_n += 1
 							gx = px
 							gz = pz
 							if charging and not s.charged:
@@ -1972,15 +2115,21 @@ func _update_soldiers(delta: float, tick_no: int) -> void:
 							if s.hp <= 0.0:
 								continue
 						elif _chase:
-							var ox := px - gx
-							var oz := pz - gz
-							if ox * ox + oz * oz < 100.0:
+							var ox := t.pos.x - gx
+							var oz := t.pos.z - gz
+							if ox * ox + oz * oz < leash2:
 								face = atan2(-dx, -dz)
 								st = Soldier.FIGHTING
 								acted = true
 								chasing = true
-								gx = t.pos.x
-								gz = t.pos.z
+								t.duel_n += 1
+								# stop at weapon's length, not inside the other man
+								# (a charge runs on through him)
+								var vs2: Squad = t.squad
+								var both := minf(reach, vs2._reach + s.radius + t.radius * 0.5) if vs2._has_melee else reach
+								var stand := 0.0 if charging else (both - 0.25) / sqrt(d2)
+								gx = t.pos.x - dx * stand
+								gz = t.pos.z - dz * stand
 								sp = chase_sp
 							else:
 								s.target = null
@@ -2169,7 +2318,9 @@ func _scan(s: Soldier, want_enemy: bool) -> void:
 				if o.team != team:
 					if want_enemy:
 						# spread duels out: each man weighs candidates a little differently
-						var sc := d2 * (1.0 + 0.2 * ((o.uid + s.uid) & 3))
+						# and prefers an opponent nobody else is fighting yet
+						var busy: int = o.duel_prev - (1 if o == s.target else 0)
+						var sc := d2 * (1.0 + 0.2 * ((o.uid + s.uid) & 3)) * (1.0 + 0.6 * clampi(busy, 0, 3))
 						if sc < best_d:
 							best = o
 							best_d = sc
@@ -2215,7 +2366,7 @@ func _melee_attack(s: Soldier, t: Soldier) -> void:
 	s.cd = _melee_cd * randf_range(0.9, 1.15)
 	s.anim = 0.01
 	_combat_t = 4.0
-	var dmg := _melee_dmg * randf_range(0.85, 1.15)
+	var dmg := _melee_dmg * MELEE_PACE * randf_range(0.85, 1.15)
 	var b = _bonus_vs.get(vs.category)
 	if b != null:
 		dmg *= b
@@ -2224,7 +2375,7 @@ func _melee_attack(s: Soldier, t: Soldier) -> void:
 	if fl == 0:
 		if vs._shield > 0.0 and randf() < minf(0.85, vs._shield * (1.5 if vs.formation == &"shield_wall" else 1.0)):
 			blocked = true
-			dmg *= 0.2
+			dmg *= 0.4
 		dmg *= vs._form.front_def
 		if vs._braced:
 			dmg *= 0.85
@@ -2232,11 +2383,12 @@ func _melee_attack(s: Soldier, t: Soldier) -> void:
 		if _mounted and vs._reach >= 2.0 and vs.is_braced():
 			dmg *= 0.55
 	else:
-		dmg *= (1.25 if fl == 1 else 1.5) * vs._form.flank_vuln
+		dmg *= (FLANK_MULT if fl == 1 else REAR_MULT) * vs._form.flank_vuln
 		vs.morale_shock((4.0 if fl == 1 else 8.0) / maxf(4.0, vs._max_count))
+		_flank_hit(vs, fl)
 	var dy := s.pos.y - t.pos.y
 	if absf(dy) > 0.25:
-		dmg *= 1.0 + clampf(dy / 2.5, -1.0, 1.0) * 0.2
+		dmg *= 1.0 + clampf(dy / 2.5, -1.0, 1.0) * HIGH_GROUND_MELEE
 	Events.melee_hit.emit(t.pos, _melee_type, blocked)
 	vs.hurt(t, dmg, _melee_type, self, s.pos)
 
@@ -2257,7 +2409,9 @@ func _charge_impact(s: Soldier, t: Soldier) -> void:
 	var l := maxf(0.01, sqrt(dx * dx + dz * dz))
 	dx /= l
 	dz /= l
-	var strength: float = _charge_mult * speed_f * _form.charge * _charge_bonus
+	var strength: float = _charge_mult * speed_f * _form.charge * _charge_bonus * get_charge_momentum()
+	if _stamina < TIRED_AT:
+		strength *= lerpf(TIRED_MELEE, 1.0, _stamina / TIRED_AT)
 	var fl := _flank_vs(vs)
 	var emit_strength: float = strength * minf(_mass, 4.0) * 0.4
 	if _mounted and fl == 0 and vs.is_braced() and vs._reach >= 2.0 and vs._has_melee:
@@ -2268,27 +2422,55 @@ func _charge_impact(s: Soldier, t: Soldier) -> void:
 		s.knock = 0.7
 		morale_shock(48.0 / maxf(4.0, _max_count))
 		vs._combat_t = 4.0
+		vs.add_morale(1.5)
+		if _mgr.time - vs._hold_call_t > 8.0:
+			vs._hold_call_t = _mgr.time
+			vs._callout(&"spears_hold")
 		Events.melee_hit.emit(s.pos, vs._melee_type, false)
 		_emit_charge(s.pos, emit_strength * 0.5)
 		hurt(s, rdmg, vs._melee_type, vs, t.pos, 0.5)
 		return
 	var dmg: float = _melee_base * _form.melee * strength
+	if not _mounted:
+		dmg *= FOOT_CHARGE         # a shove and a first blow, not a lance at the gallop
 	var b = _bonus_vs.get(vs.category)
 	if b != null:
 		dmg *= b
 	var fmult := 1.0
 	if fl > 0:
-		fmult = (1.25 if fl == 1 else 1.5) * vs._form.flank_vuln
+		fmult = (FLANK_MULT if fl == 1 else REAR_MULT) * vs._form.flank_vuln
+		_flank_hit(vs, fl)
 	elif vs._shield > 0.0 and not _mounted and randf() < vs._shield:
 		dmg *= 0.4
 	var push := (2.0 + _mass) * speed_f / maxf(1.0, vs._mass)
 	t.vel += Vector3(dx, 0, dz) * push
 	if _mass >= 2.0 and vs._mass < _mass:
-		t.knock = maxf(t.knock, 0.6)
+		t.knock = maxf(t.knock, 0.6 + 0.5 * get_charge_momentum())
+	elif vs._mass <= _mass and strength > 1.0 and not vs.is_braced():
+		t.knock = maxf(t.knock, 0.25)       # staggered by a foot charge
 	vs.morale_shock((1.9 if _mounted else 0.7) * minf(strength, 3.5) * fmult * 10.0 / maxf(6.0, vs._max_count))
 	Events.melee_hit.emit(t.pos, _melee_type, false)
 	_emit_charge(t.pos, emit_strength)
 	vs.hurt(t, dmg * fmult, _melee_type, self, s.pos)
+
+
+## First flank / rear contact on `vs`: a one-off morale shock (full when `vs` is
+## already pinned by someone else, light otherwise) and the FLANKED callout.
+func _flank_hit(vs: Squad, fl: int) -> void:
+	if vs._flank_t > 0.0 or vs.is_routing or not vs._alive:
+		vs._flank_t = maxf(vs._flank_t, 2.0)
+		return
+	vs._flank_t = FLANK_COOLDOWN
+	var pinned: bool = Game.is_valid_entity(vs._cur_target) and vs._cur_target != self and vs._engaged_n > 0
+	var shock := FLANK_SHOCK if fl == 1 else REAR_SHOCK
+	if not pinned:
+		shock *= 0.4
+	else:
+		Events.squad_flanked.emit(vs, self, fl)
+		vs._callout(&"flanked" if fl == 1 else &"rear")
+	if _mounted:
+		shock *= 1.3
+	vs.morale_shock(shock)
 
 
 func _emit_charge(p: Vector3, strength: float) -> void:
@@ -2338,9 +2520,12 @@ func _fire(s: Soldier) -> void:
 	s.anim = 0.5
 	_combat_t = 4.0
 	var spec := _spec
-	if not _fire_los:
+	if not _fire_los or absf(_height_adv) > 0.1:
 		spec = _spec.duplicate()
-		spec.accuracy = float(spec.accuracy) * 0.7
+		if not _fire_los:
+			spec.accuracy = float(spec.accuracy) * 0.7
+		# plunging fire from a height bites deeper; shooting uphill is feeble
+		spec.damage = float(spec.damage) * (1.0 + _height_adv * HIGH_GROUND_MISSILE)
 	var up := Vector3(0, 2.6, 0) if category == &"siege" else UP
 	_mgr.launch(s.pos + up, aim, tvel, spec, team, self, tb)
 	if _shots <= 0:

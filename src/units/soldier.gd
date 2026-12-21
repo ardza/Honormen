@@ -28,6 +28,9 @@ var push: Vector3              # cached separation velocity
 var anim: float = 0.0          # attack / work animation progress 0..1 (0 = none)
 var walk: float = 0.0          # walk-cycle phase (radians)
 var knock: float = 0.0         # knocked down for this many seconds
+var flinch: float = 0.0        # recoiling from a blow for this many seconds (visual)
+var duel_n: int = 0            # enemies duelling this man this tick (rebuilt every tick)
+var duel_prev: int = 0         # ... and last tick's total, read by the neighbour scan
 var charged: bool = false      # already delivered this charge's impact
 var hidden: bool = false       # garrisoned: untargetable
 var leader: bool = false

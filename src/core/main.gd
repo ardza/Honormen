@@ -27,12 +27,15 @@ var _shot_size: Vector2i = Vector2i.ZERO
 var _force_pad: bool = false
 var _focus: String = ""
 var _zoom: float = 0.0
+var _gfx_debug: Node = null
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Events.start_match_requested.connect(_start_match)
 	Events.quit_to_menu_requested.connect(_show_menu)
+	_gfx_debug = preload("res://src/core/gfx_debug.gd").new()
+	add_child(_gfx_debug)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--safe-gfx"):
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
@@ -124,6 +127,7 @@ func _start_match(cfg: Dictionary) -> void:
 	_match.name = "Match"
 	add_child(_match)
 	_match.start(cfg)
+	_gfx_debug.apply.call_deferred()
 
 
 func _clear_match() -> void:
